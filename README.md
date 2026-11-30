@@ -1,17 +1,57 @@
-# quran_memorization_engine
+# مصحف الحفظ والورد
 
-A new Flutter project.
+تطبيق Flutter عربي لحفظ القرآن ومتابعة الأوراد، بواجهة للبالغين والأطفال.
+النص والفهرس والخطوط محلية؛ تشغيل التلاوات الكاملة يحتاج شبكة أو تحميلًا سابقًا.
 
-## Getting Started
+## التشغيل
 
-This project is a starting point for a Flutter application.
+تم التحقق على Flutter 3.47.7 وDart 3.13.5 وJava 17.
+الحد الأدنى للاعتماديات المثبتة: Flutter 3.44 وDart 3.12.
 
-A few resources to get you started if this is your first Flutter project:
+```text
+flutter pub get
+flutter analyze
+flutter test
+flutter run
+flutter build apk --debug
+```
 
-- [Learn Flutter](https://docs.flutter.dev/get-started/learn-flutter)
-- [Write your first Flutter app](https://docs.flutter.dev/get-started/codelab)
-- [Flutter learning resources](https://docs.flutter.dev/reference/learning-resources)
+## حفظ البيانات
 
-For help getting started with Flutter development, view the
-[online documentation](https://docs.flutter.dev/), which offers tutorials,
-samples, guidance on mobile development, and a full API reference.
+تُحفظ الحسابات والخطط والمهام والمكافآت في `memorization.sqlite` داخل مجلد
+بيانات التطبيق الخاص. لا تحذف بيانات التطبيق إذا أردت الاحتفاظ بالتقدم.
+التثبيت الجديد يبدأ بإنشاء حساب، والخطة تُنشأ معه. الحسابات والمهام والصلوات
+والمكافآت وتقدم الأطفال محفوظة في جداول SQLite مستقلة، مع ترحيل مجموعات JSON
+التي استخدمتها النسخة السابقة من التخزين الدائم.
+
+حدود الصفحات والأرباع مشتقة من فهرس Tanzil المرفق، مع تقسيم الربع أو الصفحة
+إلى مقاطع عند انتقالهما بين السور. حفظ الآيات والتظليل بمصحف حفص. الروايات
+الأخرى تعمل في وضع استماع السور الكاملة بتسجيلاتها المطابقة؛ الفاتحة محلية
+لكل قراء حفص الـ١٧ وللروايات الخمس الأخرى.
+٦٠٤ صفحات المصحف الأصلية من المصدر المقدم مرفقة محليًا مع التكبير والنقر
+والتظليل؛ فروق ترقيم صفحات المصدر موثقة في assets/mushaf/SOURCES.md.
+توقيتات العزاوي مولدة صوتيًا وتصدر JSON وSRT؛ حدودها في REVIEW.md.
+
+## البناء والتوقيع
+
+CI يشغّل التحليل والاختبارات ويبني APK تجريبيًا. لا ينشر نسخة إنتاج تلقائيًا.
+لتوقيع نسخة إنتاج، ضع قيمك المحلية في `android/key.properties`:
+
+```properties
+storeFile=your-release-key.jks
+storePassword=YOUR_LOCAL_SECRET
+keyAlias=YOUR_KEY_ALIAS
+keyPassword=YOUR_LOCAL_SECRET
+```
+
+مسار `storeFile` نسبي إلى `android/app`. لا تضف هذا الملف أو المفتاح إلى Git.
+احتفظ بالمفتاح الحالي للتطبيق المنشور حتى تراجع إجراء الاستبدال المناسب.
+لا توجد كلمة مرور افتراضية أو مفتاح إنتاج يُولّد تلقائيًا أثناء البناء.
+
+## المراجعة والمصادر
+
+- [المشاكل والإصلاحات وحدود المراجعة](REVIEW.md)
+- [نتائج التحقق](VALIDATION.md)
+- [تحقق المتطلبات وحدودها](REQUIREMENTS.md)
+- [مصدر فهرس القرآن](assets/data/SOURCES.md)
+- [الخطوط وتراخيصها](assets/fonts/SOURCES.md)

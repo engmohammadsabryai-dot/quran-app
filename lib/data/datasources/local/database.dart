@@ -8,6 +8,11 @@ import '../../../domain/models/mutashabiha_item.dart';
 import '../../../domain/models/parental_reward.dart';
 import '../../../domain/models/user_profile.dart';
 import 'seed_data.dart';
+import 'persistent_store.dart';
+import '../../../core/constants/app_constants.dart';
+import 'quran_text_data.dart';
+import '../../../core/utils/quran_progress.dart';
+import '../../../core/utils/compensation_calculator.dart';
 
 // DRIFT TABLE DEFINITIONS
 
@@ -57,7 +62,8 @@ class DailyTasksTable extends Table {
   TextColumn get portionTitle => text()();
   BoolColumn get isCompleted => boolean().withDefault(const Constant(false))();
   DateTimeColumn get completedAt => dateTime().nullable()();
-  BoolColumn get isFridayReview => boolean().withDefault(const Constant(false))();
+  BoolColumn get isFridayReview =>
+      boolean().withDefault(const Constant(false))();
   TextColumn get compensationNote => text().nullable()();
 
   // 5 Prayers check-off flags
@@ -94,7 +100,8 @@ class ParentalRewardsTable extends Table {
   TextColumn get title => text()();
   TextColumn get description => text()();
   IntColumn get targetQuarterMilestone => integer()();
-  IntColumn get targetStreakMilestone => integer().withDefault(const Constant(0))();
+  IntColumn get targetStreakMilestone =>
+      integer().withDefault(const Constant(0))();
   BoolColumn get isUnlocked => boolean().withDefault(const Constant(false))();
   BoolColumn get isClaimed => boolean().withDefault(const Constant(false))();
   DateTimeColumn get createdAt => dateTime()();
@@ -124,11 +131,132 @@ class AppDatabase {
   static AppDatabase get instance => _instance ??= AppDatabase._internal();
 
   // In-Memory Reactive stores for fault-tolerant offline execution
-  final BehaviorSubject<List<UserProfile>> _profilesSubject = BehaviorSubject<List<UserProfile>>();
-  final BehaviorSubject<List<MemorizationPlan>> _plansSubject = BehaviorSubject<List<MemorizationPlan>>();
-  final BehaviorSubject<List<DailyTask>> _tasksSubject = BehaviorSubject<List<DailyTask>>();
-  final BehaviorSubject<List<MutashabihaItem>> _mutashabihatSubject = BehaviorSubject<List<MutashabihaItem>>();
-  final BehaviorSubject<List<ParentalReward>> _rewardsSubject = BehaviorSubject<List<ParentalReward>>();
+  final BehaviorSubject<List<UserProfile>> _profilesSubject =
+      BehaviorSubject<List<UserProfile>>();
+  final BehaviorSubject<List<MemorizationPlan>> _plansSubject =
+      BehaviorSubject<List<MemorizationPlan>>();
+  final BehaviorSubject<List<DailyTask>> _tasksSubject =
+      BehaviorSubject<List<DailyTask>>();
+  final BehaviorSubject<List<MutashabihaItem>> _mutashabihatSubject =
+      BehaviorSubject<List<MutashabihaItem>>();
+  final BehaviorSubject<List<ParentalReward>> _rewardsSubject =
+      BehaviorSubject<List<ParentalReward>>();
+
+  PersistentStore? _store;
+  final Map<String, Map<String, dynamic>> _gameProgress = {};
+  Map<String, dynamic>? gameProgressFor(String userId) => _gameProgress[userId];
+  void saveGameProgress(String userId, Map<String, dynamic> value) {
+    final next = {
+      ..._gameProgress,
+      userId: {...value, 'userId': userId},
+    };
+    _store?.write('games', next.values.toList());
+    _gameProgress
+      ..clear()
+      ..addAll(next);
+  }
+
+  /// In-memory construction is reserved for isolated tests.
+  AppDatabase.inMemory() {
+    _seedInitialData();
+  }
+
+  static AppDatabase open(String path) {
+    final db = AppDatabase.inMemory();
+    final store = PersistentStore(path);
+    db._store = store;
+    try {
+      final profiles = store.read('profiles');
+      final plans = store.read('plans');
+      final tasks = store.read('tasks');
+      final rewards = store.read('rewards');
+      for (final game in store.read('games') ?? <Map<String, dynamic>>[]) {
+        db._gameProgress[game['userId'] as String] = game;
+      }
+      if (profiles == null) {
+        // A fresh installation starts with onboarding, not demonstration users.
+        db._profilesSubject.add([]);
+        db._plansSubject.add([]);
+        db._tasksSubject.add([]);
+        db._rewardsSubject.add([]);
+      }
+      if (profiles != null) {
+        db._profilesSubject.add(profiles.map(UserProfile.fromJson).toList());
+      }
+      if (plans != null) {
+        db._plansSubject.add(plans.map(MemorizationPlan.fromJson).toList());
+      }
+      if (tasks != null) {
+        db._tasksSubject.add(tasks.map(DailyTask.fromJson).toList());
+      }
+      if (rewards != null) {
+        db._rewardsSubject.add(rewards.map(ParentalReward.fromJson).toList());
+      }
+      store.transaction(() {
+        store.write(
+          'mutashabihat',
+          db._mutashabihatSubject.value
+              .map(
+                (m) => <String, dynamic>{
+                  'id': m.id,
+                  'surah1': m.surah1,
+                  'ayah1': m.ayah1,
+                  'surah2': m.surah2,
+                  'ayah2': m.ayah2,
+                  'text1': m.text1,
+                  'text2': m.text2,
+                  'ruleMnemonic': m.ruleMnemonic,
+                  'differenceHighlight': m.differenceHighlight,
+                  'surah1Name': m.surah1Name,
+                  'surah2Name': m.surah2Name,
+                  'category': m.category,
+                },
+              )
+              .toList(),
+        );
+        store.write('profiles', db.profiles.map((p) => p.toJson()).toList());
+        store.write(
+          'plans',
+          db._plansSubject.value.map((p) => p.toJson()).toList(),
+        );
+        store.write('tasks', db.tasks.map((t) => t.toJson()).toList());
+        store.write(
+          'rewards',
+          db._rewardsSubject.value.map((r) => r.toJson()).toList(),
+        );
+      });
+      return db;
+    } catch (_) {
+      store.close();
+      rethrow;
+    }
+  }
+
+  static void usePersistentInstance(String path) {
+    if (_instance != null) throw StateError('Database already initialized');
+    _instance = AppDatabase.open(path);
+  }
+
+  void _publish<T>(
+    String name,
+    BehaviorSubject<List<T>> subject,
+    List<T> values,
+    Map<String, dynamic> Function(T) encode,
+  ) {
+    _store?.write(name, values.map(encode).toList());
+    subject.add(List.unmodifiable(values));
+  }
+
+  Future<void> close() async {
+    await Future.wait([
+      _profilesSubject.close(),
+      _plansSubject.close(),
+      _tasksSubject.close(),
+      _mutashabihatSubject.close(),
+      _rewardsSubject.close(),
+    ]);
+    _store?.close();
+  }
 
   AppDatabase._internal() {
     _seedInitialData();
@@ -139,174 +267,221 @@ class AppDatabase {
     _profilesSubject.add(List.from(AppSeedData.initialProfiles));
 
     // 2. Seed Mutashabihat Catalog
-    _mutashabihatSubject.add(List.from(AppSeedData.mutashabihatCatalog));
+    _mutashabihatSubject.add([
+      ...AppSeedData.mutashabihatCatalog,
+      ...QuranTextData.exactVerbalSimilarities(),
+    ]);
 
     // 3. Seed Parental Rewards
     _rewardsSubject.add(List.from(AppSeedData.initialRewards));
 
-    // 4. Seed Standard 280-Day Quarter Plan for Adult user
-    final adultUserId = AppSeedData.initialProfiles.first.userId;
     final now = DateTime.now();
-    final startDate = DateTime(now.year, now.month, now.day).subtract(const Duration(days: 3));
-
-    final adultPlan = MemorizationPlan(
-      planId: 'plan-adult-001',
-      userId: adultUserId,
-      systemType: MemorizationSystemType.quarterSystem,
-      name: 'ختمة الحفظ المتقن - نظام الأرباع (٢٨٠ يوماً)',
-      startDate: startDate,
-      targetEndDate: startDate.add(const Duration(days: 280)),
-      totalTasks: 280,
-      currentStreak: 2,
+    final startDate = DateTime(now.year, now.month, now.day);
+    final adult = AppSeedData.initialProfiles.first;
+    final kid = AppSeedData.initialProfiles[1];
+    final adultTasks = buildQuarterTasks(
+      adult.userId,
+      'plan-adult-001',
+      startDate,
     );
+    final kidTasks = buildChildTasks(kid.userId, 'plan-kid-001', startDate);
+    _plansSubject.add([
+      MemorizationPlan(
+        planId: 'plan-adult-001',
+        userId: adult.userId,
+        systemType: MemorizationSystemType.quarterSystem,
+        name: 'ختمة الحفظ المتقن - نظام الأرباع',
+        startDate: startDate,
+        targetEndDate: adultTasks.last.scheduledDate,
+        totalTasks: adultTasks.length,
+      ),
+      MemorizationPlan(
+        planId: 'plan-kid-001',
+        userId: kid.userId,
+        systemType: MemorizationSystemType.ayahRangeSystem,
+        name: 'رحلة حفظ السور القصيرة',
+        startDate: startDate,
+        targetEndDate: kidTasks.last.scheduledDate,
+        totalTasks: kidTasks.length,
+      ),
+    ]);
+    _tasksSubject.add([...adultTasks, ...kidTasks]);
+  }
 
-    _plansSubject.add([adultPlan]);
-
-    // Generate tasks for the adult plan
-    final quarterSeeds = AppSeedData.generateAll240Quarters();
-    final List<DailyTask> initialTasks = [];
-
-    int quarterIndex = 0;
-    for (int day = 1; day <= 28; day++) { // First 4 weeks demo
-      final taskDate = startDate.add(Duration(days: day - 1));
-      final isFriday = taskDate.weekday == DateTime.friday;
-
-      if (isFriday) {
-        // Dedicated Friday Review Day
-        initialTasks.add(
+  /// Quarters spanning several surahs are separate checkable portions on the
+  /// same day. Only the final segment earns a quarter to avoid double counting.
+  static List<DailyTask> buildQuarterTasks(
+    String userId,
+    String planId,
+    DateTime start,
+  ) {
+    final tasks = <DailyTask>[];
+    var date = DateTime(start.year, start.month, start.day);
+    var day = 1;
+    for (var quarter = 1; quarter <= 240; quarter++) {
+      if (date.weekday == DateTime.friday) {
+        final previous = tasks.isEmpty ? null : tasks.last;
+        tasks.add(
           DailyTask(
-            taskId: 'task-${adultPlan.planId}-$day',
-            planId: adultPlan.planId,
-            userId: adultUserId,
+            taskId: '$planId-review-$day',
+            planId: planId,
+            userId: userId,
             dayNumber: day,
-            scheduledDate: taskDate,
-            surahNumber: 2,
-            surahArabicName: 'البقرة',
-            fromAyah: 1,
-            toAyah: quarterIndex > 0 ? quarterSeeds[quarterIndex - 1].toAyah : 25,
-            portionTitle: 'جلسة مراجعة وتثبيت الجمعة الأسبوعية',
+            scheduledDate: date,
+            surahNumber: previous?.surahNumber ?? 1,
+            surahArabicName: previous?.surahArabicName ?? 'الفاتحة',
+            fromAyah: previous?.fromAyah ?? 1,
+            toAyah: previous?.toAyah ?? 7,
+            portionTitle: 'مراجعة آخر مقدار محفوظ',
             isFridayReview: true,
-            isCompleted: day < 3,
-            completedAt: day < 3 ? taskDate : null,
           ),
         );
-      } else {
-        // Active Memorization Day
-        if (quarterIndex < quarterSeeds.length) {
-          final q = quarterSeeds[quarterIndex];
-          final isPastCompleted = day == 1 || day == 2;
-          initialTasks.add(
-            DailyTask(
-              taskId: 'task-${adultPlan.planId}-$day',
-              planId: adultPlan.planId,
-              userId: adultUserId,
-              dayNumber: day,
-              scheduledDate: taskDate,
-              surahNumber: q.surahNumber,
-              surahArabicName: q.surahArabicName,
-              fromAyah: q.fromAyah,
-              toAyah: q.toAyah,
-              quarterIndex: q.quarterIndex,
-              pageNumber: q.pageNumber,
-              portionTitle: 'الربع رقم ${q.quarterIndex} (${q.firstWords})',
-              isCompleted: isPastCompleted,
-              completedAt: isPastCompleted ? taskDate : null,
-              prayer1FajrDone: isPastCompleted,
-              prayer2DhuhrDone: isPastCompleted,
-              prayer3AsrDone: isPastCompleted,
-              prayer4MaghribDone: isPastCompleted,
-              prayer5IshaDone: isPastCompleted,
-            ),
-          );
-          quarterIndex++;
-        }
+        date = DateTime(date.year, date.month, date.day + 1);
+        day++;
       }
+      final segments = QuranTextData.getQuarterSegments(quarter);
+      for (var i = 0; i < segments.length; i++) {
+        final part = segments[i];
+        tasks.add(
+          DailyTask(
+            taskId: '$planId-q$quarter-$i',
+            planId: planId,
+            userId: userId,
+            dayNumber: day,
+            scheduledDate: date,
+            surahNumber: part.surahNumber,
+            surahArabicName: part.surahArabicName,
+            fromAyah: part.startAyah,
+            toAyah: part.endAyah,
+            quarterIndex: i == segments.length - 1 ? quarter : null,
+            pageNumber: part.pageNumber,
+            portionTitle:
+                'الربع $quarter - ${part.surahArabicName} (${i + 1}/${segments.length})',
+          ),
+        );
+      }
+      date = DateTime(date.year, date.month, date.day + 1);
+      day++;
     }
+    return tasks;
+  }
 
-    // Also generate sample kid plan for "سالم"
-    final kidUserId = AppSeedData.initialProfiles[1].userId;
-    final kidPlan = MemorizationPlan(
-      planId: 'plan-kid-001',
-      userId: kidUserId,
-      systemType: MemorizationSystemType.ayahRangeSystem,
-      name: 'رحلة سالم في بستان القرآن (جزء عم)',
-      startDate: startDate,
-      targetEndDate: startDate.add(const Duration(days: 90)),
-      totalTasks: 30,
-      currentStreak: 4,
-    );
-
-    _plansSubject.add([..._plansSubject.value, kidPlan]);
-
-    for (int day = 1; day <= 10; day++) {
-      final taskDate = startDate.add(Duration(days: day - 1));
-      final isDone = day <= 3; // First 3 days completed, Day 4 is today
-      initialTasks.add(
-        DailyTask(
-          taskId: 'task-${kidPlan.planId}-$day',
-          planId: kidPlan.planId,
-          userId: kidUserId,
-          dayNumber: day,
-          scheduledDate: taskDate,
-          surahNumber: 114 - (day - 1), // An-Nas, Al-Falaq, Al-Ikhlas...
-          surahArabicName: day == 1
-              ? 'الناس'
-              : day == 2
-                  ? 'الفلق'
-                  : day == 3
-                      ? 'الإخلاص'
-                      : day == 4
-                          ? 'المسد'
-                          : 'النصر',
-          fromAyah: 1,
-          toAyah: day == 1 ? 6 : day == 2 ? 5 : 4,
-          portionTitle: 'حفظ سورة مباركة مع سالم',
-          isCompleted: isDone,
-          completedAt: isDone ? taskDate : null,
-          prayer1FajrDone: isDone,
-          prayer2DhuhrDone: isDone,
-          prayer3AsrDone: isDone,
-        ),
+  static List<DailyTask> buildChildTasks(
+    String userId,
+    String planId,
+    DateTime start,
+  ) {
+    return List.generate(37, (i) {
+      final surah = AppConstants.getSurah(114 - i);
+      return DailyTask(
+        taskId: '$planId-$i',
+        planId: planId,
+        userId: userId,
+        dayNumber: i + 1,
+        scheduledDate: DateTime(start.year, start.month, start.day + i),
+        surahNumber: surah.number,
+        surahArabicName: surah.nameArabic,
+        fromAyah: 1,
+        toAyah: surah.totalAyahs,
+        pageNumber: surah.startPage,
+        portionTitle: 'حفظ سورة ${surah.nameArabic}',
       );
-    }
-
-    _tasksSubject.add(initialTasks);
+    });
   }
 
   // --- Profile DAO Stream & Operations ---
   Stream<List<UserProfile>> watchProfiles() => _profilesSubject.stream;
-  List<UserProfile> get profiles => _profilesSubject.value;
+  List<UserProfile> get profiles => List.unmodifiable(_profilesSubject.value);
 
   Stream<UserProfile?> watchActiveProfile() {
     return _profilesSubject.stream.map((list) {
       return list.cast<UserProfile?>().firstWhere(
-            (p) => p?.isActive == true,
-            orElse: () => list.isNotEmpty ? list.first : null,
-          );
+        (p) => p?.isActive == true,
+        orElse: () => list.isNotEmpty ? list.first : null,
+      );
     });
   }
 
   Future<void> switchActiveProfile(String userId) async {
+    if (!profiles.any((p) => p.userId == userId)) {
+      throw ArgumentError('Unknown profile');
+    }
     final list = _profilesSubject.value.map((p) {
       return p.copyWith(isActive: p.userId == userId);
     }).toList();
-    _profilesSubject.add(list);
+    _publish('profiles', _profilesSubject, list, (value) => value.toJson());
   }
 
   Future<void> upsertProfile(UserProfile profile) async {
-    final list = List<UserProfile>.from(_profilesSubject.value);
+    if (profile.name.trim().isEmpty || profile.age < 1 || profile.age > 120) {
+      throw ArgumentError('Invalid profile name or age');
+    }
+    final isNew = !profiles.any((p) => p.userId == profile.userId);
+    final list = _profilesSubject.value
+        .map((p) => profile.isActive ? p.copyWith(isActive: false) : p)
+        .toList();
     final idx = list.indexWhere((p) => p.userId == profile.userId);
     if (idx >= 0) {
       list[idx] = profile;
     } else {
       list.add(profile);
     }
-    _profilesSubject.add(list);
+    if (isNew) {
+      final planId = 'plan-${profile.userId}';
+      final start = DateTime.now();
+      final newTasks = profile.isChild
+          ? buildChildTasks(profile.userId, planId, start)
+          : buildQuarterTasks(profile.userId, planId, start);
+      final plans = [
+        ..._plansSubject.value,
+        MemorizationPlan(
+          planId: planId,
+          userId: profile.userId,
+          systemType: profile.isChild
+              ? MemorizationSystemType.ayahRangeSystem
+              : MemorizationSystemType.quarterSystem,
+          name: profile.isChild
+              ? 'رحلة حفظ السور القصيرة'
+              : 'ختمة الحفظ المتقن',
+          startDate: newTasks.first.scheduledDate,
+          targetEndDate: newTasks.last.scheduledDate,
+          totalTasks: newTasks.length,
+        ),
+      ];
+      final tasks = [...this.tasks, ...newTasks];
+      final rewards = [
+        ..._rewardsSubject.value,
+        if (profile.isChild)
+          ...AppSeedData.initialRewards.map(
+            (reward) => reward.copyWith(
+              rewardId: '${profile.userId}-${reward.rewardId}',
+              userId: profile.userId,
+              isUnlocked: false,
+              isClaimed: false,
+              createdAt: start,
+            ),
+          ),
+      ];
+      _store?.transaction(() {
+        _store!.write('profiles', list.map((p) => p.toJson()).toList());
+        _store!.write('plans', plans.map((p) => p.toJson()).toList());
+        _store!.write('tasks', tasks.map((t) => t.toJson()).toList());
+        _store!.write('rewards', rewards.map((r) => r.toJson()).toList());
+      });
+      _plansSubject.add(List.unmodifiable(plans));
+      _tasksSubject.add(List.unmodifiable(tasks));
+      _rewardsSubject.add(List.unmodifiable(rewards));
+      _profilesSubject.add(List.unmodifiable(list));
+    } else {
+      _publish('profiles', _profilesSubject, list, (value) => value.toJson());
+    }
   }
 
   // --- Plan DAO Stream & Operations ---
   Stream<List<MemorizationPlan>> watchPlansForUser(String userId) {
-    return _plansSubject.stream.map((plans) => plans.where((p) => p.userId == userId).toList());
+    return _plansSubject.stream.map(
+      (plans) => plans.where((p) => p.userId == userId).toList(),
+    );
   }
 
   Future<void> savePlan(MemorizationPlan plan) async {
@@ -317,26 +492,31 @@ class AppDatabase {
     } else {
       list.add(plan);
     }
-    _plansSubject.add(list);
+    _publish('plans', _plansSubject, list, (value) => value.toJson());
   }
 
   // --- Task DAO Stream & Operations ---
   Stream<List<DailyTask>> watchTasksForPlan(String planId) {
-    return _tasksSubject.stream.map((tasks) => tasks.where((t) => t.planId == planId).toList());
+    return _tasksSubject.stream.map(
+      (tasks) => tasks.where((t) => t.planId == planId).toList(),
+    );
   }
 
   Stream<List<DailyTask>> watchTasksForUser(String userId) {
-    return _tasksSubject.stream.map((tasks) => tasks.where((t) => t.userId == userId).toList());
+    return _tasksSubject.stream.map(
+      (tasks) => tasks.where((t) => t.userId == userId).toList(),
+    );
   }
 
-  List<DailyTask> get tasks => _tasksSubject.hasValue ? _tasksSubject.value : [];
+  List<DailyTask> get tasks =>
+      _tasksSubject.hasValue ? List.unmodifiable(_tasksSubject.value) : [];
 
   Future<void> updateTask(DailyTask task) async {
     final list = List<DailyTask>.from(_tasksSubject.value);
     final idx = list.indexWhere((t) => t.taskId == task.taskId);
     if (idx >= 0) {
       list[idx] = task;
-      _tasksSubject.add(list);
+      _publish('tasks', _tasksSubject, list, (value) => value.toJson());
     }
   }
 
@@ -350,19 +530,28 @@ class AppDatabase {
         list.add(task);
       }
     }
-    _tasksSubject.add(list);
+    _publish('tasks', _tasksSubject, list, (value) => value.toJson());
   }
 
   // --- Mutashabihat DAO ---
-  Stream<List<MutashabihaItem>> watchMutashabihat() => _mutashabihatSubject.stream;
+  Stream<List<MutashabihaItem>> watchMutashabihat() =>
+      _mutashabihatSubject.stream;
 
-  List<MutashabihaItem> getMutashabihatForAyahRange(int surah, int fromAyah, int toAyah) {
-    return _mutashabihatSubject.value.where((m) => m.isInRange(surah, fromAyah, toAyah)).toList();
+  List<MutashabihaItem> getMutashabihatForAyahRange(
+    int surah,
+    int fromAyah,
+    int toAyah,
+  ) {
+    return _mutashabihatSubject.value
+        .where((m) => m.isInRange(surah, fromAyah, toAyah))
+        .toList();
   }
 
   // --- Parental Rewards DAO ---
   Stream<List<ParentalReward>> watchRewardsForUser(String userId) {
-    return _rewardsSubject.stream.map((rewards) => rewards.where((r) => r.userId == userId).toList());
+    return _rewardsSubject.stream.map(
+      (rewards) => rewards.where((r) => r.userId == userId).toList(),
+    );
   }
 
   Future<void> upsertReward(ParentalReward reward) async {
@@ -373,15 +562,28 @@ class AppDatabase {
     } else {
       list.add(reward);
     }
-    _rewardsSubject.add(list);
+    _publish('rewards', _rewardsSubject, list, (value) => value.toJson());
   }
 
   Future<void> claimReward(String rewardId) async {
     final list = List<ParentalReward>.from(_rewardsSubject.value);
     final idx = list.indexWhere((r) => r.rewardId == rewardId);
     if (idx >= 0) {
-      list[idx] = list[idx].copyWith(isClaimed: true);
-      _rewardsSubject.add(list);
+      final reward = list[idx];
+      final userTasks = tasks.where((t) => t.userId == reward.userId).toList();
+      final progress = AnalyticsSummary.calculate(
+        allTasks: userTasks,
+        isCompleted: (t) => (t as DailyTask).isCompleted,
+        getScheduledDate: (t) => (t as DailyTask).scheduledDate,
+        getQuarterCount: (_) => 0,
+      );
+      if (countMemorizedQuarters(userTasks) < reward.targetQuarterMilestone ||
+          progress.activeStreakDays < reward.targetStreakMilestone) {
+        throw StateError('Reward milestone has not been reached');
+      }
+      if (reward.isClaimed) throw StateError('Reward already claimed');
+      list[idx] = list[idx].copyWith(isUnlocked: true, isClaimed: true);
+      _publish('rewards', _rewardsSubject, list, (value) => value.toJson());
     }
   }
 }

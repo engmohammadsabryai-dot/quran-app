@@ -30,7 +30,8 @@ class MutashabihaItem extends Equatable {
   });
 
   bool matchesAyah(int surah, int ayah) {
-    return (surah1 == surah && ayah1 == ayah) || (surah2 == surah && ayah2 == ayah);
+    return (surah1 == surah && ayah1 == ayah) ||
+        (surah2 == surah && ayah2 == ayah);
   }
 
   bool isInRange(int surah, int fromAyah, int toAyah) {
@@ -40,17 +41,17 @@ class MutashabihaItem extends Equatable {
 
   @override
   List<Object?> get props => [
-        id,
-        surah1,
-        surah1Name,
-        ayah1,
-        text1,
-        surah2,
-        surah2Name,
-        ayah2,
-        text2,
-        ruleMnemonic,
-        differenceHighlight,
-        category,
-      ];
+    id,
+    surah1,
+    surah1Name,
+    ayah1,
+    text1,
+    surah2,
+    surah2Name,
+    ayah2,
+    text2,
+    ruleMnemonic,
+    differenceHighlight,
+    category,
+  ];
 }

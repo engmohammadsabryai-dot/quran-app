@@ -1,17 +1,12 @@
 import '../../domain/models/user_profile.dart';
 import '../../domain/repositories/i_profile_repository.dart';
 import '../datasources/local/database.dart';
-import '../datasources/secure/secure_storage_service.dart';
 
 class ProfileRepositoryImpl implements IProfileRepository {
   final AppDatabase _db;
-  final SecureStorageService _secureStorage;
+  AppDatabase get database => _db;
 
-  ProfileRepositoryImpl({
-    AppDatabase? db,
-    SecureStorageService? secureStorage,
-  })  : _db = db ?? AppDatabase.instance,
-        _secureStorage = secureStorage ?? SecureStorageService();
+  ProfileRepositoryImpl({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
 
   @override
   Stream<List<UserProfile>> watchProfiles() => _db.watchProfiles();
@@ -22,7 +17,6 @@ class ProfileRepositoryImpl implements IProfileRepository {
   @override
   Future<void> switchProfile(String userId) async {
     await _db.switchActiveProfile(userId);
-    await _secureStorage.saveActiveUserId(userId);
   }
 
   @override

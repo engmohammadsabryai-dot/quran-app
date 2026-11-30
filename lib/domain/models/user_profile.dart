@@ -43,6 +43,34 @@ class UserProfile extends Equatable {
     );
   }
 
+  Map<String, dynamic> toJson() => {
+    'userId': userId,
+    'name': name,
+    'age': age,
+    'gender': gender,
+    'avatarId': avatarId,
+    'isActive': isActive,
+    'createdAt': createdAt.toIso8601String(),
+  };
+
+  factory UserProfile.fromJson(Map<String, dynamic> json) => UserProfile(
+    userId: json['userId'] as String,
+    name: json['name'] as String,
+    age: json['age'] as int,
+    gender: json['gender'] as String,
+    avatarId: json['avatarId'] as String,
+    isActive: json['isActive'] as bool,
+    createdAt: DateTime.parse(json['createdAt'] as String),
+  );
+
   @override
-  List<Object?> get props => [userId, name, age, gender, avatarId, isActive, createdAt];
+  List<Object?> get props => [
+    userId,
+    name,
+    age,
+    gender,
+    avatarId,
+    isActive,
+    createdAt,
+  ];
 }

@@ -1,13 +1,7 @@
 // Pure algorithmic distribution engine dividing a day's Quranic portion
 // across the 5 daily prayers with specific Rak'ah allocations
 
-enum PrayerType {
-  fajr,
-  dhuhr,
-  asr,
-  maghrib,
-  ishaAndQiyam,
-}
+enum PrayerType { fajr, dhuhr, asr, maghrib, ishaAndQiyam }
 
 extension PrayerTypeExtension on PrayerType {
   String get arabicName {
@@ -108,7 +102,9 @@ class PrayerSplitterEngine {
       for (int i = 0; i < 5; i++) {
         final prayer = PrayerType.values[i];
         final ayahNum = (fromAyah + (i % count));
-        final isDone = completedStatus != null && i < completedStatus.length ? completedStatus[i] : false;
+        final isDone = completedStatus != null && i < completedStatus.length
+            ? completedStatus[i]
+            : false;
 
         chunks.add(
           PrayerChunk(
@@ -138,14 +134,20 @@ class PrayerSplitterEngine {
     for (int i = 0; i < 4; i++) {
       final prayer = PrayerType.values[i];
       final currentSize = baseChunkSize + (i < remainder ? 1 : 0);
-      final currentEnd = (currentStart + currentSize - 1).clamp(fromAyah, toAyah);
+      final currentEnd = (currentStart + currentSize - 1).clamp(
+        fromAyah,
+        toAyah,
+      );
 
-      final isDone = completedStatus != null && i < completedStatus.length ? completedStatus[i] : false;
+      final isDone = completedStatus != null && i < completedStatus.length
+          ? completedStatus[i]
+          : false;
 
       chunks.add(
         PrayerChunk(
           prayerType: prayer,
-          portionDescription: 'الآيات ($currentStart - $currentEnd) في ${prayer.rakahAllocation}',
+          portionDescription:
+              'الآيات ($currentStart - $currentEnd) في ${prayer.rakahAllocation}',
           startAyah: currentStart,
           endAyah: currentEnd,
           surahNumber: surahNumber,
@@ -158,11 +160,14 @@ class PrayerSplitterEngine {
     }
 
     // 5th: Isha & Qiyam (Consolidation of full portion)
-    final isIshaDone = completedStatus != null && completedStatus.length >= 5 ? completedStatus[4] : false;
+    final isIshaDone = completedStatus != null && completedStatus.length >= 5
+        ? completedStatus[4]
+        : false;
     chunks.add(
       PrayerChunk(
         prayerType: PrayerType.ishaAndQiyam,
-        portionDescription: 'تثبيت كامل الورد اليومي (الآيات $fromAyah - $toAyah) في ركعات الشفع والوتر والقيام',
+        portionDescription:
+            'تثبيت كامل الورد اليومي (الآيات $fromAyah - $toAyah) في ركعات الشفع والوتر والقيام',
         startAyah: fromAyah,
         endAyah: toAyah,
         surahNumber: surahNumber,

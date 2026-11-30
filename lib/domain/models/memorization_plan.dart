@@ -31,7 +31,9 @@ extension MemorizationSystemTypeExtension on MemorizationSystemType {
 
   static MemorizationSystemType fromString(String val) {
     if (val == 'PAGE_SYSTEM') return MemorizationSystemType.pageSystem;
-    if (val == 'AYAH_RANGE_SYSTEM') return MemorizationSystemType.ayahRangeSystem;
+    if (val == 'AYAH_RANGE_SYSTEM') {
+      return MemorizationSystemType.ayahRangeSystem;
+    }
     return MemorizationSystemType.quarterSystem;
   }
 }
@@ -83,16 +85,43 @@ class MemorizationPlan extends Equatable {
     );
   }
 
+  Map<String, dynamic> toJson() => {
+    'planId': planId,
+    'userId': userId,
+    'systemType': systemType.name,
+    'name': name,
+    'startDate': startDate.toIso8601String(),
+    'targetEndDate': targetEndDate.toIso8601String(),
+    'totalTasks': totalTasks,
+    'currentStreak': currentStreak,
+    'isCompleted': isCompleted,
+  };
+
+  factory MemorizationPlan.fromJson(Map<String, dynamic> json) =>
+      MemorizationPlan(
+        planId: json['planId'] as String,
+        userId: json['userId'] as String,
+        systemType: MemorizationSystemType.values.byName(
+          json['systemType'] as String,
+        ),
+        name: json['name'] as String,
+        startDate: DateTime.parse(json['startDate'] as String),
+        targetEndDate: DateTime.parse(json['targetEndDate'] as String),
+        totalTasks: json['totalTasks'] as int,
+        currentStreak: json['currentStreak'] as int,
+        isCompleted: json['isCompleted'] as bool,
+      );
+
   @override
   List<Object?> get props => [
-        planId,
-        userId,
-        systemType,
-        name,
-        startDate,
-        targetEndDate,
-        totalTasks,
-        currentStreak,
-        isCompleted,
-      ];
+    planId,
+    userId,
+    systemType,
+    name,
+    startDate,
+    targetEndDate,
+    totalTasks,
+    currentStreak,
+    isCompleted,
+  ];
 }

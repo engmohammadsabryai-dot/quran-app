@@ -64,7 +64,10 @@ void main() {
 
       expect(analytics.totalTasks, equals(3));
       expect(analytics.completedTasks, equals(1));
-      expect(analytics.delayedTasks, equals(1)); // t-2 was yesterday and uncompleted
+      expect(
+        analytics.delayedTasks,
+        equals(1),
+      ); // t-2 was yesterday and uncompleted
       expect(analytics.totalQuartersMemorized, equals(1));
     });
 
@@ -73,18 +76,24 @@ void main() {
         tasks: sampleTasks,
         isCompleted: (t) => t.isCompleted,
         getScheduledDate: (t) => t.scheduledDate,
-        copyWithNewSchedule: (t, newDate, note) => t.copyWith(
-          scheduledDate: newDate,
-          compensationNote: note,
-        ),
+        copyWithNewSchedule: (t, newDate, note) =>
+            t.copyWith(scheduledDate: newDate, compensationNote: note),
       );
 
-      expect(result.strategy, equals(CompensationStrategyType.intensiveFridayCatchUp));
+      expect(
+        result.strategy,
+        equals(CompensationStrategyType.intensiveFridayCatchUp),
+      );
       expect(result.affectedTasksCount, equals(1));
 
-      final updatedT2 = (result.updatedTasks as List<DailyTask>).firstWhere((t) => t.taskId == 't-2');
+      final updatedT2 = (result.updatedTasks as List<DailyTask>).firstWhere(
+        (t) => t.taskId == 't-2',
+      );
       expect(updatedT2.scheduledDate.weekday, equals(DateTime.friday));
-      expect(updatedT2.compensationNote, contains('تعويض مكثف في جلسة مراجعة الجمعة'));
+      expect(
+        updatedT2.compensationNote,
+        contains('تعويض مكثف في جلسة مراجعة الجمعة'),
+      );
     });
 
     test('Applies Schedule Timeline Shift Strategy by K days', () {
@@ -96,10 +105,18 @@ void main() {
         delayedDays: 3,
       );
 
-      expect(result.strategy, equals(CompensationStrategyType.scheduleTimelineShift));
-      expect(result.affectedTasksCount, equals(2)); // t-2 and t-3 were uncompleted
+      expect(
+        result.strategy,
+        equals(CompensationStrategyType.scheduleTimelineShift),
+      );
+      expect(
+        result.affectedTasksCount,
+        equals(2),
+      ); // t-2 and t-3 were uncompleted
 
-      final updatedT3 = (result.updatedTasks as List<DailyTask>).firstWhere((t) => t.taskId == 't-3');
+      final updatedT3 = (result.updatedTasks as List<DailyTask>).firstWhere(
+        (t) => t.taskId == 't-3',
+      );
       final expectedDate = today.add(const Duration(days: 3));
       expect(updatedT3.scheduledDate.year, equals(expectedDate.year));
       expect(updatedT3.scheduledDate.month, equals(expectedDate.month));

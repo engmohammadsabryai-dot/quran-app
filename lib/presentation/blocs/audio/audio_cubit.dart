@@ -10,8 +10,8 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
   StreamSubscription? _progressSubscription;
 
   AudioCubit({required HybridAudioPlayerService audioService})
-      : _audioService = audioService,
-        super(audioService.currentState) {
+    : _audioService = audioService,
+      super(audioService.currentState) {
     _progressSubscription = _audioService.progressStream.listen((state) {
       emit(state);
     });
@@ -25,7 +25,11 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
           surahNumber: task.surahNumber,
           ayahNumber: a,
           surahArabicName: task.surahArabicName,
-          textArabic: QuranTextData.getAyahText(task.surahNumber, a, task.surahArabicName),
+          textArabic: QuranTextData.getAyahText(
+            task.surahNumber,
+            a,
+            task.surahArabicName,
+          ),
         ),
       );
     }
@@ -51,20 +55,77 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
           surahNumber: surahNumber,
           ayahNumber: a,
           surahArabicName: surahArabicName,
-          textArabic: QuranTextData.getAyahText(surahNumber, a, surahArabicName),
+          textArabic: QuranTextData.getAyahText(
+            surahNumber,
+            a,
+            surahArabicName,
+          ),
         ),
       );
     }
-    await _audioService.loadAyahPortion(items, startIndex: initialIndex, autoPlay: autoPlay);
+    await _audioService.loadAyahPortion(
+      items,
+      startIndex: initialIndex,
+      autoPlay: autoPlay,
+    );
   }
 
   Future<void> togglePlayPause() => _audioService.togglePlayPause();
+  Future<void> playSegments(
+    List<MadaniPageInfo> segments, {
+    int? startSurah,
+    int? startAyah,
+  }) {
+    final items = _segmentItems(segments);
+    final initial = startSurah == null
+        ? 0
+        : items.indexWhere(
+            (a) => a.surahNumber == startSurah && a.ayahNumber == startAyah,
+          );
+    return _audioService.loadAyahPortion(
+      items,
+      startIndex: initial < 0 ? 0 : initial,
+    );
+  }
+
+  Future<void> applySegments(List<MadaniPageInfo> segments) =>
+      _audioService.applyPortion(_segmentItems(segments));
+  List<AyahPlaybackItem> _segmentItems(List<MadaniPageInfo> segments) => [
+    for (final part in segments)
+      for (var ayah = part.startAyah; ayah <= part.endAyah; ayah++)
+        AyahPlaybackItem(
+          surahNumber: part.surahNumber,
+          ayahNumber: ayah,
+          surahArabicName: part.surahArabicName,
+          textArabic: QuranTextData.getAyahText(part.surahNumber, ayah),
+        ),
+  ];
+  Future<void> applyAyahRange({
+    required int surahNumber,
+    required int fromAyah,
+    required int toAyah,
+  }) {
+    final surah = AppConstants.getSurah(surahNumber);
+    return _audioService.applyPortion(
+      List.generate(
+        toAyah - fromAyah + 1,
+        (index) => AyahPlaybackItem(
+          surahNumber: surahNumber,
+          ayahNumber: fromAyah + index,
+          surahArabicName: surah.nameArabic,
+          textArabic: QuranTextData.getAyahText(surahNumber, fromAyah + index),
+        ),
+      ),
+    );
+  }
+
   Future<void> play() => _audioService.play();
   Future<void> pause() => _audioService.pause();
   Future<void> stop() => _audioService.stop();
   Future<void> skipNext() => _audioService.skipNext();
   Future<void> skipPrevious() => _audioService.skipPrevious();
-  Future<void> seekToAyahIndex(int index) => _audioService.seekToAyahIndex(index);
+  Future<void> seekToAyahIndex(int index) =>
+      _audioService.seekToAyahIndex(index);
 
   void setRepetitionSettings({
     int? ayahRepeats,
@@ -80,6 +141,9 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
       reciter: reciter,
       autoDownload: autoDownload,
     );
+    // Selection callbacks may immediately apply a range. They must see the
+    // newly selected riwayah rather than the previous asynchronous stream value.
+    if (!isClosed) emit(_audioService.currentState);
   }
 
   @override

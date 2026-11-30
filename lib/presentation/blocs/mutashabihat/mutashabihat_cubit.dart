@@ -35,9 +35,8 @@ class MutashabihatCubit extends Cubit<MutashabihatState> {
   final IMutashabihatRepository _repository;
   StreamSubscription? _subscription;
 
-  MutashabihatCubit({required IMutashabihatRepository repository})
-      : _repository = repository,
-        super(const MutashabihatState(isLoading: true)) {
+  MutashabihatCubit({required this._repository})
+    : super(const MutashabihatState(isLoading: true)) {
     _subscription = _repository.watchMutashabihat().listen((items) {
       emit(state.copyWith(items: items, isLoading: false));
     });

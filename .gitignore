@@ -29,5 +29,20 @@ Thumbs.db
 ehthumbs.db
 Desktop.ini
 
+# Signing secrets
+*.jks
+*.keystore
+android/key.properties
+
 # Logs & temp
 *.log
+.local-maven/
+.android-sdk/
+.alignment-env/
+.alignment-cache/
+.tooling/
+artifacts/
+
+# External raw reference datasets
+mushaf/
+*.zip

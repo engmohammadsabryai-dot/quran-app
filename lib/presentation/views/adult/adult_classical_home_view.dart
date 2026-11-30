@@ -1,19 +1,15 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
-import 'package:google_fonts/google_fonts.dart';
-
-import '../../../core/audio/hybrid_audio_player_service.dart';
 import '../../../core/constants/app_constants.dart';
-import '../../../core/theme/app_theme.dart';
+import '../../../data/datasources/local/quran_text_data.dart';
 import '../../../domain/models/daily_task.dart';
 import '../../blocs/audio/audio_cubit.dart';
 import '../../blocs/mutashabihat/mutashabihat_cubit.dart';
 import '../../blocs/plan/plan_bloc.dart';
 import '../../blocs/plan/plan_event.dart';
 import '../../blocs/plan/plan_state.dart';
-import '../../blocs/profile/profile_bloc.dart';
-import '../../blocs/profile/profile_state.dart';
 import '../audio/bottom_mini_player.dart';
+import '../audio/riwayah_listening_card.dart';
 import '../profile/profile_switcher_sheet.dart';
 import 'widgets/analytics_dashboard_header.dart';
 import 'widgets/classical_tabular_tracker.dart';
@@ -22,445 +18,359 @@ import 'widgets/madani_mushaf_view_widget.dart';
 import 'widgets/mutashabiha_badge_and_modal.dart';
 import 'widgets/prayer_splitter_widget.dart';
 import 'widgets/quran_range_selector_widget.dart';
+import 'widgets/quran_search_dialog.dart';
 import 'widgets/repetition_controller_card.dart';
 
 class AdultClassicalHomeView extends StatefulWidget {
   final VoidCallback? onSwitchProfile;
   const AdultClassicalHomeView({super.key, this.onSwitchProfile});
-
   @override
   State<AdultClassicalHomeView> createState() => _AdultClassicalHomeViewState();
 }
 
 class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
-  DailyTask? _selectedTaskOverride;
-  int _surahNumber = 2;
-  int _pageNumber = 2;
-  int _fromAyah = 1;
-  int _toAyah = 5;
-  String _memorizationSystem = 'page';
-  bool _initializedFromTask = false;
-
-  void _syncWithTask(DailyTask task) {
-    if (_initializedFromTask) return;
-    _initializedFromTask = true;
-    _surahNumber = task.surahNumber;
-    _fromAyah = task.fromAyah;
-    _toAyah = task.toAyah;
-    _pageNumber = (task.pageNumber != null && task.pageNumber! > 0) ? task.pageNumber! : 2;
+  int _surah = 2, _page = 2, _from = 1, _to = 5;
+  String _system = 'page';
+  List<MadaniPageInfo> _displayed = [];
+  List<MadaniPageInfo> get _visible => _displayed.isNotEmpty
+      ? _displayed
+      : [
+          MadaniPageInfo(
+            pageNumber: _page,
+            surahNumber: _surah,
+            surahArabicName: AppConstants.getSurah(_surah).nameArabic,
+            startAyah: _from,
+            endAyah: _to,
+            juzNumber: 1,
+            hizbNumber: 1,
+            rubNumber: 1,
+          ),
+        ];
+  String? _selectedId;
+  bool _synced = false;
+  void _select(DailyTask task) {
+    _displayed = [];
+    _selectedId = task.taskId;
+    _surah = task.surahNumber;
+    _from = task.fromAyah;
+    _to = task.toAyah;
+    _page = QuranTextData.getAyahInfo(_surah, _from).pageNumber;
   }
 
   @override
-  Widget build(BuildContext context) {
-    return Scaffold(
-      appBar: AppBar(
-        title: Text(
-          'مصحف الحفظ والورد القرآني',
-          style: GoogleFonts.amiri(fontSize: 22, fontWeight: FontWeight.bold, color: AdultColors.primaryGreen),
-        ),
-        actions: [
-          // Profile Switcher Action
-          BlocBuilder<ProfileBloc, ProfileState>(
-            builder: (context, profState) {
-              final active = profState.activeProfile;
-              return TextButton.icon(
-                onPressed: () {
-                  if (widget.onSwitchProfile != null) {
-                    widget.onSwitchProfile!();
-                  } else {
-                    ProfileSwitcherSheet.show(context);
-                  }
-                },
-                icon: const CircleAvatar(
-                  radius: 14,
-                  backgroundColor: AdultColors.primaryGreen,
-                  child: Text('👳', style: TextStyle(fontSize: 14)),
-                ),
-                label: Row(
-                  children: [
-                    Text(
-                      active?.name ?? 'الحساب',
-                      style: GoogleFonts.cairo(fontSize: 12.5, fontWeight: FontWeight.bold, color: AdultColors.primaryGreen),
-                    ),
-                    const Icon(Icons.arrow_drop_down, color: AdultColors.primaryGreen, size: 20),
-                  ],
-                ),
-              );
-            },
-          ),
-          const SizedBox(width: 8),
-        ],
+  Widget build(BuildContext context) => Scaffold(
+    appBar: AppBar(
+      title: const Text(
+        'مصحف الحفظ والورد',
+        maxLines: 1,
+        overflow: TextOverflow.ellipsis,
       ),
-      body: BlocConsumer<PlanBloc, PlanState>(
-        listener: (context, state) {
-          if (state.compensationMessage != null) {
-            ScaffoldMessenger.of(context).showSnackBar(
-              SnackBar(
-                content: Text(state.compensationMessage!, style: GoogleFonts.cairo()),
-                backgroundColor: AdultColors.primaryGreen,
-                behavior: SnackBarBehavior.floating,
+      actions: [
+        IconButton(
+          key: const ValueKey('quran-search-button'),
+          tooltip: 'البحث في القرآن الكريم',
+          icon: const Icon(Icons.search_rounded),
+          onPressed: () {
+            QuranSearchDialog.show(
+              context,
+              onSelectVerse: (surahNumber, ayahNumber, pageNumber) {
+                final audio = context.read<AudioCubit>();
+                if (audio.state.reciter.riwayahId != 'hafs') {
+                  audio.stop();
+                  audio.setRepetitionSettings(
+                    reciter: AppConstants.getRecitersForRiwayah('hafs').first,
+                  );
+                }
+                setState(() {
+                  _displayed = [];
+                  _surah = surahNumber;
+                  _from = ayahNumber;
+                  _to = ayahNumber;
+                  _page = QuranTextData.getAyahInfo(
+                    surahNumber,
+                    ayahNumber,
+                  ).pageNumber;
+                });
+              },
+            );
+          },
+        ),
+
+        IconButton(
+          key: const ValueKey('switch-profile'),
+          tooltip: 'الحسابات',
+          icon: const Icon(Icons.account_circle_outlined),
+          onPressed:
+              widget.onSwitchProfile ??
+              () => ProfileSwitcherSheet.show(context),
+        ),
+      ],
+    ),
+    bottomNavigationBar: const SafeArea(top: false, child: BottomMiniPlayer()),
+    body: BlocConsumer<PlanBloc, PlanState>(
+      listener: (context, state) {
+        final message = state.errorMessage ?? state.compensationMessage;
+        if (message != null) {
+          ScaffoldMessenger.of(
+            context,
+          ).showSnackBar(SnackBar(content: Text(message)));
+        }
+      },
+      builder: (context, plan) {
+        if (plan.isLoading) {
+          return const Center(child: CircularProgressIndicator());
+        }
+        final task =
+            plan.tasks.where((t) => t.taskId == _selectedId).firstOrNull ??
+            plan.todayTask;
+        if (!_synced && task != null) {
+          _synced = true;
+          _select(task);
+        }
+        final matches = context
+            .watch<MutashabihatCubit>()
+            .state
+            .items
+            .where(
+              (m) => _visible.any(
+                (part) =>
+                    m.isInRange(part.surahNumber, part.startAyah, part.endAyah),
               ),
-            );
-          }
-        },
-        builder: (context, planState) {
-          if (planState.isLoading) {
-            return const Center(
-              child: CircularProgressIndicator(color: AdultColors.primaryGreen),
-            );
-          }
-
-          final activeTask = _selectedTaskOverride ?? planState.todayTask ?? planState.tasks.firstOrNull;
-          if (activeTask != null) {
-            _syncWithTask(activeTask);
-          }
-
-          final mutashabihatList = context.watch<MutashabihatCubit>().state.items;
-          final surahInfo = AppConstants.getSurah(_surahNumber);
-
-          return SafeArea(
-            child: Stack(
-              children: [
-                SingleChildScrollView(
-                  padding: const EdgeInsets.only(bottom: 120),
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.stretch,
-                    children: [
-                      // Plan Name & Active Streak Badge
-                      if (planState.activePlan != null)
-                        Container(
-                          margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 4),
-                          padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
-                          decoration: BoxDecoration(
-                            color: AdultColors.primaryGreen.withOpacity(0.06),
-                            borderRadius: BorderRadius.circular(12),
-                            border: Border.all(color: AdultColors.primaryGreen.withOpacity(0.2)),
+            )
+            .toList();
+        final audio = context.watch<AudioCubit>().state;
+        final info = AppConstants.getSurah(_surah);
+        return SafeArea(
+          child: Center(
+            child: ConstrainedBox(
+              constraints: const BoxConstraints(maxWidth: 1000),
+              child: SingleChildScrollView(
+                padding: const EdgeInsets.only(bottom: 24),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    if (plan.activePlan != null)
+                      Padding(
+                        padding: const EdgeInsets.fromLTRB(20, 16, 20, 0),
+                        child: Text(
+                          plan.activePlan!.name,
+                          style: const TextStyle(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
                           ),
-                          child: Row(
+                        ),
+                      ),
+                    QuranRangeSelectorWidget(
+                      selectedSegments: _displayed,
+                      onSegmentsChanged: (parts) =>
+                          setState(() => _displayed = parts),
+                      selectedSurah: _surah,
+                      selectedPage: _page,
+                      fromAyah: _from,
+                      toAyah: _to,
+                      memorizationSystem: _system,
+                      onRangeChanged:
+                          ({
+                            required int surahNumber,
+                            required String surahArabicName,
+                            required int fromAyah,
+                            required int toAyah,
+                            required int pageNumber,
+                            required String system,
+                          }) {
+                            setState(() {
+                              _surah = surahNumber;
+                              _page = pageNumber;
+                              _from = fromAyah;
+                              _to = toAyah;
+                              _system = system;
+                            });
+                          },
+                    ),
+                    if (audio.reciter.riwayahId != 'hafs')
+                      RiwayahListeningCard(surahNumber: _surah)
+                    else
+                      MadaniMushafViewWidget(
+                        portions: _visible,
+                        pageNumber: _page,
+                        surahNumber: _surah,
+                        fromAyah: _from,
+                        toAyah: _to,
+                        activePlayingSurah: audio.currentItem?.surahNumber,
+                        activePlayingAyah: audio.highlightedAyah,
+                        onAyahTapped: (ayah) =>
+                            context.read<AudioCubit>().playSegments(
+                              _visible,
+                              startSurah: _surah,
+                              startAyah: ayah,
+                            ),
+                        onVerseTapped: (surah, ayah) {
+                          if (_visible.any(
+                            (p) =>
+                                p.surahNumber == surah &&
+                                ayah >= p.startAyah &&
+                                ayah <= p.endAyah,
+                          )) {
+                            context.read<AudioCubit>().playSegments(
+                              _visible,
+                              startSurah: surah,
+                              startAyah: ayah,
+                            );
+                          } else {
+                            setState(() {
+                              _displayed = [];
+                              _surah = surah;
+                              _from = ayah;
+                              _to = ayah;
+                              _page = QuranTextData.getAyahInfo(
+                                surah,
+                                ayah,
+                              ).pageNumber;
+                            });
+                            context.read<AudioCubit>().playAyahRange(
+                              surahNumber: surah,
+                              surahArabicName: AppConstants.getSurah(
+                                surah,
+                              ).nameArabic,
+                              fromAyah: ayah,
+                              toAyah: ayah,
+                            );
+                          }
+                        },
+                      ),
+                    if (matches.isNotEmpty)
+                      Card(
+                        margin: const EdgeInsets.symmetric(
+                          horizontal: 16,
+                          vertical: 8,
+                        ),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
                             children: [
-                              const Icon(Icons.bookmark_outline_rounded, color: AdultColors.primaryGreen, size: 18),
-                              const SizedBox(width: 8),
-                              Expanded(
-                                child: Text(
-                                  planState.activePlan!.name,
-                                  style: GoogleFonts.cairo(
-                                    fontSize: 12.5,
-                                    fontWeight: FontWeight.bold,
-                                    color: AdultColors.primaryGreen,
+                              const Text(
+                                'تنبيهات المتشابهات',
+                                style: TextStyle(fontWeight: FontWeight.bold),
+                              ),
+                              for (final match in matches)
+                                ListTile(
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.compare_arrows),
+                                  title: Text(
+                                    '${match.surah1Name} ${match.ayah1} ↔ ${match.surah2Name} ${match.ayah2}',
+                                  ),
+                                  subtitle: Text(match.category),
+                                  onTap: () => MutashabihaComparisonModal.show(
+                                    context,
+                                    match,
                                   ),
                                 ),
+                            ],
+                          ),
+                        ),
+                      ),
+                    RepetitionControllerCard(
+                      audioState: audio,
+                      surahNumber: _surah,
+                      surahArabicName: info.nameArabic,
+                      fromAyah: _from,
+                      toAyah: _to,
+                      onPlayRange: () =>
+                          context.read<AudioCubit>().playSegments(_visible),
+                      onTogglePlayPause: () =>
+                          context.read<AudioCubit>().togglePlayPause(),
+                      onSkipNext: () => context.read<AudioCubit>().skipNext(),
+                      onSkipPrevious: () =>
+                          context.read<AudioCubit>().skipPrevious(),
+                      onSetAyahRepeats: (v) => context
+                          .read<AudioCubit>()
+                          .setRepetitionSettings(ayahRepeats: v),
+                      onSetPortionCycles: (v) => context
+                          .read<AudioCubit>()
+                          .setRepetitionSettings(portionCycles: v),
+                      onSetIntervalDelay: (v) => context
+                          .read<AudioCubit>()
+                          .setRepetitionSettings(intervalDelay: v),
+                      onReciterChanged: (v) => context
+                          .read<AudioCubit>()
+                          .setRepetitionSettings(reciter: v),
+                    ),
+                    if (task != null)
+                      Card(
+                        margin: const EdgeInsets.all(16),
+                        child: Padding(
+                          padding: const EdgeInsets.all(16),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.stretch,
+                            children: [
+                              const Text(
+                                'متابعة ورد الخطة',
+                                style: TextStyle(
+                                  fontSize: 18,
+                                  fontWeight: FontWeight.bold,
+                                ),
                               ),
-                              Container(
-                                padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 2),
-                                decoration: BoxDecoration(
-                                  color: AdultColors.goldAccent,
-                                  borderRadius: BorderRadius.circular(8),
+                              Text(task.portionTitle),
+                              CheckboxListTile(
+                                contentPadding: EdgeInsets.zero,
+                                title: const Text('أتممت حفظ هذا المقدار'),
+                                value: task.isCompleted,
+                                onChanged: (_) => context.read<PlanBloc>().add(
+                                  ToggleTaskCompletedEvent(task),
                                 ),
-                                child: Text(
-                                  'تتابع: ${planState.analytics.activeStreakDays} يوم',
-                                  style: GoogleFonts.cairo(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.white),
-                                ),
+                              ),
+                              PrayerSplitterWidget(
+                                task: task,
+                                onTogglePrayer: (index, done) =>
+                                    context.read<PlanBloc>().add(
+                                      TogglePrayerCheckoffEvent(
+                                        taskId: task.taskId,
+                                        prayerIndex: index,
+                                        isCompleted: done,
+                                      ),
+                                    ),
                               ),
                             ],
                           ),
                         ),
-
-                      // Analytics Dashboard Header
-                      AnalyticsDashboardHeader(
-                        analytics: planState.analytics,
-                        onOpenCompensation: () {
-                          DelayCompensationDialog.show(
-                            context,
-                            delayedCount: planState.delayedTasks.length,
-                            onApply: (strategy, shiftDays) {
-                              context.read<PlanBloc>().add(
-                                    ApplyCompensationStrategyEvent(
-                                      strategy: strategy,
-                                      shiftDays: shiftDays,
-                                    ),
-                                  );
-                            },
-                          );
-                        },
                       ),
-
-                      // 1. Surah and Ayah Range Selector (نظام وطريقة الحفظ وتحديد الآيات)
-                      QuranRangeSelectorWidget(
-                        selectedSurah: _surahNumber,
-                        selectedPage: _pageNumber,
-                        fromAyah: _fromAyah,
-                        toAyah: _toAyah,
-                        memorizationSystem: _memorizationSystem,
-                        onRangeChanged: ({
-                          required int surahNumber,
-                          required String surahArabicName,
-                          required int fromAyah,
-                          required int toAyah,
-                          required int pageNumber,
-                          required String system,
-                        }) {
-                          setState(() {
-                            _surahNumber = surahNumber;
-                            _pageNumber = pageNumber;
-                            _fromAyah = fromAyah;
-                            _toAyah = toAyah;
-                            _memorizationSystem = system;
-                          });
-                        },
+                    AnalyticsDashboardHeader(
+                      analytics: plan.analytics,
+                      onOpenCompensation: () => DelayCompensationDialog.show(
+                        context,
+                        delayedCount: plan.delayedTasks.length,
+                        onApply: (strategy, days) =>
+                            context.read<PlanBloc>().add(
+                              ApplyCompensationStrategyEvent(
+                                strategy: strategy,
+                                shiftDays: days,
+                              ),
+                            ),
                       ),
-
-                      // 2. Full Madani Quran Page Display with Live Ayah Highlighting
-                      BlocBuilder<AudioCubit, PlaybackProgressState>(
-                        builder: (context, audioState) {
-                          final isCurrentSurahPlaying = audioState.isPlaying && (audioState.currentItem?.surahNumber == _surahNumber);
-                          final activeAyah = isCurrentSurahPlaying ? audioState.currentItem?.ayahNumber : null;
-
-                          return MadaniMushafViewWidget(
-                            pageNumber: _pageNumber,
-                            surahNumber: _surahNumber,
-                            fromAyah: _fromAyah,
-                            toAyah: _toAyah,
-                            activePlayingAyah: activeAyah,
-                            onAyahTapped: (ayahNum) {
-                              context.read<AudioCubit>().playAyahRange(
-                                    surahNumber: _surahNumber,
-                                    surahArabicName: surahInfo.nameArabic,
-                                    fromAyah: _fromAyah,
-                                    toAyah: _toAyah,
-                                    startAyah: ayahNum,
-                                    autoPlay: true,
-                                  );
-                            },
-                          );
-                        },
+                    ),
+                    ClassicalTabularTracker(
+                      tasks: plan.tasks,
+                      mutashabihatList: context
+                          .read<MutashabihatCubit>()
+                          .state
+                          .items,
+                      onSelectTask: (t) => setState(() => _select(t)),
+                      onPlayTask: (t) {
+                        setState(() => _select(t));
+                        context.read<AudioCubit>().playTask(t);
+                      },
+                      onToggleComplete: (t) => context.read<PlanBloc>().add(
+                        ToggleTaskCompletedEvent(t),
                       ),
-
-                      // 3. Audio & Repetition Controller Card (N x M x T Repetition Engine)
-                      BlocBuilder<AudioCubit, PlaybackProgressState>(
-                        builder: (context, audioState) {
-                          return RepetitionControllerCard(
-                            audioState: audioState,
-                            surahNumber: _surahNumber,
-                            surahArabicName: surahInfo.nameArabic,
-                            fromAyah: _fromAyah,
-                            toAyah: _toAyah,
-                            onPlayRange: () {
-                              context.read<AudioCubit>().playAyahRange(
-                                    surahNumber: _surahNumber,
-                                    surahArabicName: surahInfo.nameArabic,
-                                    fromAyah: _fromAyah,
-                                    toAyah: _toAyah,
-                                    startAyah: _fromAyah,
-                                    autoPlay: true,
-                                  );
-                            },
-                            onTogglePlayPause: () {
-                              context.read<AudioCubit>().togglePlayPause();
-                            },
-                            onSkipNext: () {
-                              context.read<AudioCubit>().skipNext();
-                            },
-                            onSkipPrevious: () {
-                              context.read<AudioCubit>().skipPrevious();
-                            },
-                            onSetAyahRepeats: (n) {
-                              context.read<AudioCubit>().setRepetitionSettings(ayahRepeats: n);
-                            },
-                            onSetPortionCycles: (m) {
-                              context.read<AudioCubit>().setRepetitionSettings(portionCycles: m);
-                            },
-                            onSetIntervalDelay: (t) {
-                              context.read<AudioCubit>().setRepetitionSettings(intervalDelay: t);
-                            },
-                            onReciterChanged: (reciter) {
-                              context.read<AudioCubit>().setRepetitionSettings(reciter: reciter);
-                            },
-                          );
-                        },
-                      ),
-
-                      // 4. Today's Active Portion Spotlight Card (if present)
-                      if (activeTask != null) ...[
-                        _buildTodayPortionSpotlight(context, activeTask, mutashabihatList),
-                        const SizedBox(height: 12),
-                        Padding(
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          child: PrayerSplitterWidget(
-                            task: activeTask,
-                            onTogglePrayer: (prayerIndex, isCompleted) {
-                              context.read<PlanBloc>().add(
-                                    TogglePrayerCheckoffEvent(
-                                      taskId: activeTask.taskId,
-                                      prayerIndex: prayerIndex,
-                                      isCompleted: isCompleted,
-                                    ),
-                                  );
-                            },
-                          ),
-                        ),
-                      ],
-
-                      const SizedBox(height: 14),
-
-                      // 5. Classical Tabular Tracker
-                      ClassicalTabularTracker(
-                        tasks: planState.tasks,
-                        mutashabihatList: mutashabihatList,
-                        onSelectTask: (task) {
-                          setState(() {
-                            _selectedTaskOverride = task;
-                            _surahNumber = task.surahNumber;
-                            _fromAyah = task.fromAyah;
-                            _toAyah = task.toAyah;
-                            _pageNumber = (task.pageNumber != null && task.pageNumber! > 0) ? task.pageNumber! : 2;
-                          });
-                        },
-                        onPlayTask: (task) {
-                          setState(() {
-                            _selectedTaskOverride = task;
-                            _surahNumber = task.surahNumber;
-                            _fromAyah = task.fromAyah;
-                            _toAyah = task.toAyah;
-                            _pageNumber = (task.pageNumber != null && task.pageNumber! > 0) ? task.pageNumber! : 2;
-                          });
-                          context.read<AudioCubit>().playTask(task);
-                        },
-                        onToggleComplete: (task) {
-                          context.read<PlanBloc>().add(ToggleTaskCompletedEvent(task));
-                        },
-                      ),
-                    ],
-                  ),
+                    ),
+                  ],
                 ),
-
-                // Floating Bottom Mini Player
-                const Positioned(
-                  left: 0,
-                  right: 0,
-                  bottom: 0,
-                  child: BottomMiniPlayer(isKidsTheme: false),
-                ),
-              ],
+              ),
             ),
-          );
-        },
-      ),
-    );
-  }
-
-  Widget _buildTodayPortionSpotlight(BuildContext context, DailyTask task, List<dynamic> mutashabihatList) {
-    final matchingMutashabiha = mutashabihatList.cast<dynamic>().firstWhere(
-          (m) => m.isInRange(task.surahNumber, task.fromAyah, task.toAyah),
-          orElse: () => null,
+          ),
         );
-
-    return Container(
-      margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
-      padding: const EdgeInsets.all(18),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: AdultColors.goldAccent.withOpacity(0.5), width: 1.5),
-        boxShadow: [
-          BoxShadow(
-            color: AdultColors.goldAccent.withOpacity(0.08),
-            blurRadius: 14,
-            offset: const Offset(0, 4),
-          ),
-        ],
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
-                decoration: BoxDecoration(
-                  color: AdultColors.primaryGreen,
-                  borderRadius: BorderRadius.circular(10),
-                ),
-                child: Text(
-                  'الورد المختار لليوم • اليوم ${task.dayNumber}',
-                  style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold, color: Colors.white),
-                ),
-              ),
-              if (task.isCompleted)
-                Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
-                  decoration: BoxDecoration(
-                    color: AdultColors.completedGreen.withOpacity(0.12),
-                    borderRadius: BorderRadius.circular(8),
-                  ),
-                  child: Text(
-                    'تم الإنجاز بنجاح ✓',
-                    style: GoogleFonts.cairo(fontSize: 11.5, fontWeight: FontWeight.bold, color: AdultColors.completedGreen),
-                  ),
-                ),
-            ],
-          ),
-          const SizedBox(height: 12),
-
-          // Portion Name
-          Text(
-            task.portionTitle,
-            style: GoogleFonts.cairo(
-              fontSize: 16.5,
-              fontWeight: FontWeight.bold,
-              color: AdultColors.primaryGreen,
-            ),
-          ),
-          const SizedBox(height: 4),
-          Text(
-            'سورة ${task.surahArabicName} • من الآية ${task.fromAyah} إلى الآية ${task.toAyah}',
-            style: GoogleFonts.amiri(
-              fontSize: 17,
-              fontWeight: FontWeight.bold,
-              color: AdultColors.textSecondary,
-            ),
-          ),
-          const SizedBox(height: 12),
-
-          // Mutashabihat Badge if present
-          if (matchingMutashabiha != null) ...[
-            Align(
-              alignment: Alignment.centerRight,
-              child: MutashabihaBadge(
-                item: matchingMutashabiha,
-                onTap: () {
-                  MutashabihaComparisonModal.show(context, matchingMutashabiha);
-                },
-              ),
-            ),
-            const SizedBox(height: 12),
-          ],
-
-          // Play Audio Button
-          ElevatedButton.icon(
-            onPressed: () {
-              setState(() {
-                _surahNumber = task.surahNumber;
-                _fromAyah = task.fromAyah;
-                _toAyah = task.toAyah;
-                _pageNumber = (task.pageNumber != null && task.pageNumber! > 0) ? task.pageNumber! : 2;
-              });
-              context.read<AudioCubit>().playTask(task);
-            },
-            icon: const Icon(Icons.play_circle_fill_rounded, size: 22),
-            label: Text(
-              'تفعيل وتلاوة ورد اليوم',
-              style: GoogleFonts.cairo(fontSize: 14.5, fontWeight: FontWeight.bold),
-            ),
-            style: ElevatedButton.styleFrom(
-              backgroundColor: AdultColors.primaryGreen,
-              foregroundColor: Colors.white,
-              padding: const EdgeInsets.symmetric(vertical: 12),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
-            ),
-          ),
-        ],
-      ),
-    );
-  }
+      },
+    ),
+  );
 }

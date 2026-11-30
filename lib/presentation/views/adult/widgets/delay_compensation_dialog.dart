@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../core/utils/compensation_calculator.dart';
@@ -17,23 +16,24 @@ class DelayCompensationDialog extends StatefulWidget {
   static Future<void> show(
     BuildContext context, {
     required int delayedCount,
-    required Function(CompensationStrategyType strategy, int? shiftDays) onApply,
+    required Function(CompensationStrategyType strategy, int? shiftDays)
+    onApply,
   }) {
     return showDialog(
       context: context,
-      builder: (ctx) => DelayCompensationDialog(
-        delayedCount: delayedCount,
-        onApply: onApply,
-      ),
+      builder: (ctx) =>
+          DelayCompensationDialog(delayedCount: delayedCount, onApply: onApply),
     );
   }
 
   @override
-  State<DelayCompensationDialog> createState() => _DelayCompensationDialogState();
+  State<DelayCompensationDialog> createState() =>
+      _DelayCompensationDialogState();
 }
 
 class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
-  CompensationStrategyType _selectedStrategy = CompensationStrategyType.intensiveFridayCatchUp;
+  CompensationStrategyType _selectedStrategy =
+      CompensationStrategyType.intensiveFridayCatchUp;
   int _shiftDays = 2;
 
   @override
@@ -45,16 +45,22 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: AdultColors.pendingOrange.withOpacity(0.12),
+              color: AdultColors.pendingOrange.withValues(alpha: 0.12),
               borderRadius: BorderRadius.circular(10),
             ),
-            child: const Icon(Icons.healing_rounded, color: AdultColors.pendingOrange, size: 24),
+            child: const Icon(
+              Icons.healing_rounded,
+              color: AdultColors.pendingOrange,
+              size: 24,
+            ),
           ),
           const SizedBox(width: 10),
-          Expanded(
+          const Expanded(
             child: Text(
               'خطة التعويض الذكي للأوراد المتأخرة',
-              style: GoogleFonts.cairo(
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontFamilyFallback: ['NotoEmoji'],
                 fontSize: 16,
                 fontWeight: FontWeight.bold,
                 color: AdultColors.primaryGreen,
@@ -77,7 +83,13 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
               ),
               child: Text(
                 'لديك ${widget.delayedCount} ورد غير منجز من الأيام السابقة. لا تقلق، الاستمرارية هي الأساس! اختر استراتيجية التعويض الأنسب لك:',
-                style: GoogleFonts.cairo(fontSize: 13, color: Colors.brown.shade800, height: 1.5),
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontFamilyFallback: const ['NotoEmoji'],
+                  fontSize: 13,
+                  color: Colors.brown.shade800,
+                  height: 1.5,
+                ),
               ),
             ),
             const SizedBox(height: 16),
@@ -86,7 +98,8 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
             _buildStrategyCard(
               type: CompensationStrategyType.intensiveFridayCatchUp,
               title: '١. التعويض المكثف في مراجعة الجمعة',
-              description: 'إعادة جدولة الأوراد المتأخرة مباشرة في جلسة يوم الجمعة المخصصة للمراجعة دون تغيير تواريخ باقي الأسبوع.',
+              description:
+                  'إعادة جدولة الأوراد المتأخرة مباشرة في جلسة يوم الجمعة المخصصة للمراجعة دون تغيير تواريخ باقي الأسبوع.',
               icon: Icons.calendar_today_rounded,
             ),
             const SizedBox(height: 10),
@@ -94,8 +107,9 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
             // Option 2: Gradual Split
             _buildStrategyCard(
               type: CompensationStrategyType.gradualSplit,
-              title: '٢. التقسيم التدريجي الميسر (+0.5 ربع)',
-              description: 'توزيع المقدار المتأخر كزيادة طفيفة (نصف ربع إضافي) مع الأوراد القادمة منعاً للإجهاد الذهني.',
+              title: '٢. التعويض التدريجي (ورد كل يومين)',
+              description:
+                  'إعادة جدولة مقدار متأخر كامل كل يومين مع الحفاظ على آياته وإمكانية تسجيل إنجازه.',
               icon: Icons.pie_chart_rounded,
             ),
             const SizedBox(height: 10),
@@ -104,19 +118,36 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
             _buildStrategyCard(
               type: CompensationStrategyType.scheduleTimelineShift,
               title: '٣. إزاحة الجدول الزمني للأمام',
-              description: 'ترحيل مواعيد الأوراد القادمة بمقدار عدد أيام التأخير تلقائياً للحفاظ على نفس وتيرة الحفظ الهادئة.',
+              description:
+                  'ترحيل مواعيد الأوراد القادمة بمقدار عدد أيام التأخير تلقائياً للحفاظ على نفس وتيرة الحفظ الهادئة.',
               icon: Icons.forward_rounded,
             ),
 
-            if (_selectedStrategy == CompensationStrategyType.scheduleTimelineShift) ...[
+            if (_selectedStrategy ==
+                CompensationStrategyType.scheduleTimelineShift) ...[
               const SizedBox(height: 12),
               Row(
                 mainAxisAlignment: MainAxisAlignment.spaceBetween,
                 children: [
-                  Text('عدد أيام الإزاحة:', style: GoogleFonts.cairo(fontSize: 13, fontWeight: FontWeight.bold)),
+                  const Text(
+                    'عدد أيام الإزاحة:',
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontFamilyFallback: ['NotoEmoji'],
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                    ),
+                  ),
                   DropdownButton<int>(
                     value: _shiftDays,
-                    items: [1, 2, 3, 5, 7].map((d) => DropdownMenuItem(value: d, child: Text('$d أيام'))).toList(),
+                    items: [1, 2, 3, 5, 7]
+                        .map(
+                          (d) => DropdownMenuItem(
+                            value: d,
+                            child: Text('$d أيام'),
+                          ),
+                        )
+                        .toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _shiftDays = v);
                     },
@@ -130,21 +161,40 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
       actions: [
         TextButton(
           onPressed: () => Navigator.pop(context),
-          child: Text('إلغاء', style: GoogleFonts.cairo(color: Colors.grey.shade600)),
+          child: Text(
+            'إلغاء',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontFamilyFallback: const ['NotoEmoji'],
+              color: Colors.grey.shade600,
+            ),
+          ),
         ),
         ElevatedButton(
           onPressed: () {
             widget.onApply(
               _selectedStrategy,
-              _selectedStrategy == CompensationStrategyType.scheduleTimelineShift ? _shiftDays : null,
+              _selectedStrategy ==
+                      CompensationStrategyType.scheduleTimelineShift
+                  ? _shiftDays
+                  : null,
             );
             Navigator.pop(context);
           },
           style: ElevatedButton.styleFrom(
             backgroundColor: AdultColors.primaryGreen,
-            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+            shape: RoundedRectangleBorder(
+              borderRadius: BorderRadius.circular(10),
+            ),
           ),
-          child: Text('تطبيق استراتيجية التعويض', style: GoogleFonts.cairo(fontWeight: FontWeight.bold)),
+          child: const Text(
+            'تطبيق استراتيجية التعويض',
+            style: TextStyle(
+              fontFamily: 'Cairo',
+              fontFamilyFallback: ['NotoEmoji'],
+              fontWeight: FontWeight.bold,
+            ),
+          ),
         ),
       ],
     );
@@ -166,7 +216,9 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
       child: Container(
         padding: const EdgeInsets.all(12),
         decoration: BoxDecoration(
-          color: isSelected ? AdultColors.primaryGreen.withOpacity(0.08) : Colors.grey.shade50,
+          color: isSelected
+              ? AdultColors.primaryGreen.withValues(alpha: 0.08)
+              : Colors.grey.shade50,
           borderRadius: BorderRadius.circular(12),
           border: Border.all(
             color: isSelected ? AdultColors.primaryGreen : Colors.grey.shade300,
@@ -176,13 +228,15 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
         child: Row(
           crossAxisAlignment: CrossAxisAlignment.start,
           children: [
-            Radio<CompensationStrategyType>(
-              value: type,
+            RadioGroup<CompensationStrategyType>(
               groupValue: _selectedStrategy,
-              activeColor: AdultColors.primaryGreen,
               onChanged: (val) {
                 if (val != null) setState(() => _selectedStrategy = val);
               },
+              child: Radio<CompensationStrategyType>(
+                value: type,
+                activeColor: AdultColors.primaryGreen,
+              ),
             ),
             const SizedBox(width: 4),
             Expanded(
@@ -191,16 +245,22 @@ class _DelayCompensationDialogState extends State<DelayCompensationDialog> {
                 children: [
                   Text(
                     title,
-                    style: GoogleFonts.cairo(
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontFamilyFallback: const ['NotoEmoji'],
                       fontSize: 13.5,
                       fontWeight: FontWeight.bold,
-                      color: isSelected ? AdultColors.primaryGreen : AdultColors.textPrimary,
+                      color: isSelected
+                          ? AdultColors.primaryGreen
+                          : AdultColors.textPrimary,
                     ),
                   ),
                   const SizedBox(height: 3),
                   Text(
                     description,
-                    style: GoogleFonts.cairo(
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontFamilyFallback: const ['NotoEmoji'],
                       fontSize: 12,
                       color: Colors.grey.shade700,
                       height: 1.4,

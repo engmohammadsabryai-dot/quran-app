@@ -1,6 +1,5 @@
 import 'dart:math';
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
 
@@ -22,7 +21,8 @@ class QuranGardenTreeWidget extends StatefulWidget {
   State<QuranGardenTreeWidget> createState() => _QuranGardenTreeWidgetState();
 }
 
-class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget> with SingleTickerProviderStateMixin {
+class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget>
+    with SingleTickerProviderStateMixin {
   late AnimationController _animController;
   late Animation<double> _scaleAnimation;
   bool _isWatering = false;
@@ -60,12 +60,8 @@ class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget> with Sing
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       padding: const EdgeInsets.all(18),
       decoration: BoxDecoration(
-        gradient: LinearGradient(
-          colors: [
-            const Color(0xFFE8F5E9),
-            Colors.white,
-            const Color(0xFFF1F8E9),
-          ],
+        gradient: const LinearGradient(
+          colors: [Color(0xFFE8F5E9), Colors.white, Color(0xFFF1F8E9)],
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
         ),
@@ -73,7 +69,7 @@ class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget> with Sing
         border: Border.all(color: const Color(0xFFC8E6C9), width: 2),
         boxShadow: [
           BoxShadow(
-            color: KidsColors.grassGreen.withOpacity(0.12),
+            color: KidsColors.grassGreen.withValues(alpha: 0.12),
             blurRadius: 16,
             offset: const Offset(0, 6),
           ),
@@ -87,22 +83,31 @@ class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget> with Sing
             children: [
               // Stars badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: KidsColors.starGold.withOpacity(0.2),
+                  color: KidsColors.starGold.withValues(alpha: 0.2),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: KidsColors.starGold, width: 1.5),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.star_rounded, color: KidsColors.starGold, size: 20),
+                    const Icon(
+                      Icons.star_rounded,
+                      color: KidsColors.starGold,
+                      size: 20,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '${widget.stars} نجمة',
-                      style: GoogleFonts.cairo(
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontFamilyFallback: ['NotoEmoji'],
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFFB45309),
+                        color: Color(0xFFB45309),
                       ),
                     ),
                   ],
@@ -111,22 +116,31 @@ class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget> with Sing
 
               // Water drops badge
               Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                padding: const EdgeInsets.symmetric(
+                  horizontal: 10,
+                  vertical: 5,
+                ),
                 decoration: BoxDecoration(
-                  color: KidsColors.playfulSky.withOpacity(0.18),
+                  color: KidsColors.playfulSky.withValues(alpha: 0.18),
                   borderRadius: BorderRadius.circular(16),
                   border: Border.all(color: KidsColors.playfulSky, width: 1.5),
                 ),
                 child: Row(
                   children: [
-                    const Icon(Icons.water_drop_rounded, color: KidsColors.playfulSky, size: 20),
+                    const Icon(
+                      Icons.water_drop_rounded,
+                      color: KidsColors.playfulSky,
+                      size: 20,
+                    ),
                     const SizedBox(width: 4),
                     Text(
                       '${widget.waterDrops} قطرة',
-                      style: GoogleFonts.cairo(
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontFamilyFallback: ['NotoEmoji'],
                         fontSize: 12.5,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0369A1),
+                        color: Color(0xFF0369A1),
                       ),
                     ),
                   ],
@@ -143,12 +157,17 @@ class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget> with Sing
               color: Colors.white,
               borderRadius: BorderRadius.circular(20),
               boxShadow: [
-                BoxShadow(color: Colors.black.withOpacity(0.04), blurRadius: 6),
+                BoxShadow(
+                  color: Colors.black.withValues(alpha: 0.04),
+                  blurRadius: 6,
+                ),
               ],
             ),
             child: Text(
               _getStageName(widget.stage),
-              style: GoogleFonts.cairo(
+              style: const TextStyle(
+                fontFamily: 'Cairo',
+                fontFamilyFallback: ['NotoEmoji'],
                 fontSize: 14,
                 fontWeight: FontWeight.w800,
                 color: KidsColors.primaryPurple,
@@ -176,17 +195,28 @@ class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget> with Sing
           // Water Tree Action Button
           ElevatedButton.icon(
             onPressed: _triggerWatering,
-            icon: const Icon(Icons.water_drop_rounded, size: 22, color: Colors.white),
-            label: Text(
-              'اسقِ شجرة القرآن بورد اليوم 💧',
-              style: GoogleFonts.cairo(fontSize: 14.5, fontWeight: FontWeight.bold),
+            icon: const Icon(
+              Icons.water_drop_rounded,
+              size: 22,
+              color: Colors.white,
+            ),
+            label: const Text(
+              'اسقِ الشجرة',
+              style: TextStyle(
+                fontFamily: 'Cairo',
+                fontFamilyFallback: ['NotoEmoji'],
+                fontSize: 14.5,
+                fontWeight: FontWeight.bold,
+              ),
             ),
             style: ElevatedButton.styleFrom(
               backgroundColor: KidsColors.playfulSky,
               foregroundColor: Colors.white,
               elevation: 4,
-              shadowColor: KidsColors.playfulSky.withOpacity(0.5),
-              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+              shadowColor: KidsColors.playfulSky.withValues(alpha: 0.5),
+              shape: RoundedRectangleBorder(
+                borderRadius: BorderRadius.circular(20),
+              ),
               padding: const EdgeInsets.symmetric(horizontal: 22, vertical: 12),
             ),
           ),
@@ -195,21 +225,13 @@ class _QuranGardenTreeWidgetState extends State<QuranGardenTreeWidget> with Sing
     );
   }
 
-  String _getStageName(int stage) {
-    switch (stage) {
-      case 1:
-        return 'المرحلة ١: البذرة الطيبة في التربة المباركة 🌱';
-      case 2:
-        return 'المرحلة ٢: البرعم الأخضر اليافع 🌿';
-      case 3:
-        return 'المرحلة ٣: الغرسة النامية المتأصلة 🪴';
-      case 4:
-        return 'المرحلة ٤: الشجرة المزهرة العاطرة 🌸';
-      case 5:
-      default:
-        return 'المرحلة ٥: شجرة القرآن الذهبية المثمرة 🌳✨';
-    }
-  }
+  String _getStageName(int stage) => [
+    'البذرة المباركة',
+    'البرعم الصغير',
+    'شجرة تنمو',
+    'الشجرة المزهرة',
+    'شجرة مثمرة',
+  ][stage.clamp(1, 5) - 1];
 }
 
 class QuranGardenTreePainter extends CustomPainter {
@@ -250,7 +272,11 @@ class QuranGardenTreePainter extends CustomPainter {
     if (stage == 1) {
       final seedPaint = Paint()..color = const Color(0xFF5D4037);
       canvas.drawOval(
-        Rect.fromCenter(center: Offset(cx, bottomY - 20), width: 22, height: 28),
+        Rect.fromCenter(
+          center: Offset(cx, bottomY - 20),
+          width: 22,
+          height: 28,
+        ),
         seedPaint,
       );
       // Small green leaf sprout
@@ -266,11 +292,29 @@ class QuranGardenTreePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
 
-      canvas.drawLine(Offset(cx, bottomY - 15), Offset(cx, bottomY - 55), stemPaint);
+      canvas.drawLine(
+        Offset(cx, bottomY - 15),
+        Offset(cx, bottomY - 55),
+        stemPaint,
+      );
 
       final leafPaint = Paint()..color = const Color(0xFF66BB6A);
-      canvas.drawOval(Rect.fromCenter(center: Offset(cx - 16, bottomY - 50), width: 26, height: 14), leafPaint);
-      canvas.drawOval(Rect.fromCenter(center: Offset(cx + 16, bottomY - 55), width: 26, height: 14), leafPaint);
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx - 16, bottomY - 50),
+          width: 26,
+          height: 14,
+        ),
+        leafPaint,
+      );
+      canvas.drawOval(
+        Rect.fromCenter(
+          center: Offset(cx + 16, bottomY - 55),
+          width: 26,
+          height: 14,
+        ),
+        leafPaint,
+      );
     }
 
     // 4. Stage 3: Young Sapling
@@ -281,7 +325,11 @@ class QuranGardenTreePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
 
-      canvas.drawLine(Offset(cx, bottomY - 15), Offset(cx, bottomY - 80), trunkPaint);
+      canvas.drawLine(
+        Offset(cx, bottomY - 15),
+        Offset(cx, bottomY - 80),
+        trunkPaint,
+      );
 
       // Leaves crown
       final leavesPaint = Paint()..color = const Color(0xFF43A047);
@@ -298,7 +346,11 @@ class QuranGardenTreePainter extends CustomPainter {
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
 
-      canvas.drawLine(Offset(cx, bottomY - 15), Offset(cx, bottomY - 90), trunkPaint);
+      canvas.drawLine(
+        Offset(cx, bottomY - 15),
+        Offset(cx, bottomY - 90),
+        trunkPaint,
+      );
 
       // Canopy
       final canopyPaint = Paint()..color = const Color(0xFF2E7D32);
@@ -328,7 +380,7 @@ class QuranGardenTreePainter extends CustomPainter {
     if (stage >= 5) {
       // Golden aura behind canopy
       final auraPaint = Paint()
-        ..color = const Color(0xFFFFD54F).withOpacity(0.35)
+        ..color = const Color(0xFFFFD54F).withValues(alpha: 0.35)
         ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
       canvas.drawCircle(Offset(cx, bottomY - 115), 75, auraPaint);
 
@@ -338,7 +390,11 @@ class QuranGardenTreePainter extends CustomPainter {
         ..strokeWidth = 22
         ..strokeCap = StrokeCap.round
         ..style = PaintingStyle.stroke;
-      canvas.drawLine(Offset(cx, bottomY - 15), Offset(cx, bottomY - 90), trunkPaint);
+      canvas.drawLine(
+        Offset(cx, bottomY - 15),
+        Offset(cx, bottomY - 90),
+        trunkPaint,
+      );
 
       // Lush Deep Emerald Foliage
       final canopyPaint = Paint()..color = const Color(0xFF1B5E20);
@@ -368,7 +424,10 @@ class QuranGardenTreePainter extends CustomPainter {
         canvas.drawCircle(p, 9, fruitPaint);
         // Small leaf on fruit
         final fruitLeaf = Paint()..color = const Color(0xFF66BB6A);
-        canvas.drawOval(Rect.fromCenter(center: Offset(p.dx, p.dy - 10), width: 6, height: 4), fruitLeaf);
+        canvas.drawOval(
+          Rect.fromCenter(center: Offset(p.dx, p.dy - 10), width: 6, height: 4),
+          fruitLeaf,
+        );
       }
     }
 

@@ -28,7 +28,12 @@ class TaskRepositoryImpl implements ITaskRepository {
   }
 
   @override
-  Future<void> togglePrayerCheckoff(String taskId, int prayerIndex, bool isCompleted) async {
+  Future<void> togglePrayerCheckoff(
+    String taskId,
+    int prayerIndex,
+    bool isCompleted,
+  ) async {
+    RangeError.checkValueInInterval(prayerIndex, 1, 5);
     final tasks = _db.tasks; // current cached tasks
     final idx = tasks.indexWhere((t) => t.taskId == taskId);
     if (idx >= 0) {
@@ -55,9 +60,12 @@ class TaskRepositoryImpl implements ITaskRepository {
       }
 
       // If all 5 prayers done, auto-mark task as completed if not already
-      if (updated.areAllPrayersCompleted && !updated.isCompleted) {
-        updated = updated.copyWith(isCompleted: true, completedAt: DateTime.now());
-      }
+      updated = updated.copyWith(
+        isCompleted: updated.areAllPrayersCompleted,
+        completedAt: updated.areAllPrayersCompleted
+            ? (task.completedAt ?? DateTime.now())
+            : null,
+      );
 
       await _db.updateTask(updated);
     }

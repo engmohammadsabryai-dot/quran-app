@@ -1,0 +1,59 @@
+import 'package:flutter/material.dart';
+import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/constants/app_constants.dart';
+import '../../blocs/audio/audio_cubit.dart';
+
+class RiwayahListeningCard extends StatelessWidget {
+  final int surahNumber;
+  const RiwayahListeningCard({super.key, required this.surahNumber});
+  @override
+  Widget build(BuildContext context) {
+    final state = context.watch<AudioCubit>().state;
+    final riwayah = AppConstants.getRiwayah(state.reciter.riwayahId);
+    return Card(
+      margin: const EdgeInsets.all(16),
+      child: Padding(
+        padding: const EdgeInsets.all(20),
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const Icon(Icons.headphones, size: 38),
+            Text(
+              'سورة ${AppConstants.getSurah(surahNumber).nameArabic}',
+              textAlign: TextAlign.center,
+              style: Theme.of(context).textTheme.titleLarge,
+            ),
+            Text(
+              '${riwayah.nameArabic}\n${state.reciter.nameArabic}',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 12),
+            const Text(
+              'التلاوة هنا للسورة كاملة بالرواية المختارة. افتح حفص لحفظ نطاق الآيات مع المصحف والتظليل المتزامن.',
+              textAlign: TextAlign.center,
+            ),
+            const SizedBox(height: 8),
+            Center(
+              child: ElevatedButton.icon(
+                onPressed: () => context.read<AudioCubit>().togglePlayPause(),
+                icon: Icon(
+                  state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
+                ),
+                label: Text(state.isPlaying ? 'إيقاف مؤقت' : 'تشغيل السورة'),
+              ),
+            ),
+            const SizedBox(height: 8),
+            TextButton(
+              onPressed: () => context.read<AudioCubit>().setRepetitionSettings(
+                reciter: AppConstants.availableReciters.firstWhere(
+                  (r) => r.id == 'husary_murattal',
+                ),
+              ),
+              child: const Text('العودة لحفظ الآيات · حفص'),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}

@@ -5,7 +5,8 @@ import '../datasources/local/database.dart';
 class ParentalRewardRepositoryImpl implements IParentalRewardRepository {
   final AppDatabase _db;
 
-  ParentalRewardRepositoryImpl({AppDatabase? db}) : _db = db ?? AppDatabase.instance;
+  ParentalRewardRepositoryImpl({AppDatabase? db})
+    : _db = db ?? AppDatabase.instance;
 
   @override
   Stream<List<ParentalReward>> watchRewardsForUser(String userId) {

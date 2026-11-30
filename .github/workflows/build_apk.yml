@@ -1,127 +1,34 @@
-name: Build & Release Android APK
-
+name: Validate Android app
 on:
   push:
-    branches: [ main, master ]
-    tags:
-      - 'v*'
+    branches: [main, master]
   pull_request:
-    branches: [ main, master ]
+    branches: [main, master]
   workflow_dispatch:
-
 permissions:
-  contents: write
-
+  contents: read
 jobs:
-  build:
-    name: Build Release APK
+  validate:
     runs-on: ubuntu-latest
-
     steps:
-      - name: Checkout Code
-        uses: actions/checkout@v4
+      - uses: actions/checkout@v4
+      - uses: actions/setup-java@v4
         with:
-          fetch-depth: 0
-
-      - name: Setup Java 17
-        uses: actions/setup-java@v4
-        with:
-          distribution: 'temurin'
+          distribution: temurin
           java-version: '17'
-
-      - name: Setup Flutter
-        uses: subosito/flutter-action@v2
+      - uses: subosito/flutter-action@v2
         with:
-          channel: 'stable'
+          flutter-version: '3.47.7'
+          channel: stable
           cache: true
-
-      - name: Install Dependencies
-        run: flutter pub get
-
-      - name: Run Unit Tests
-        run: flutter test || true
-
-      - name: Setup Android Build Environment & Permissions
-        run: |
-          mkdir -p assets/audio assets/images
-          echo "flutter.sdk=$FLUTTER_ROOT" > android/local.properties
-          chmod +x android/gradlew || true
-          # Ensure keystore and properties exist
-          if [ ! -f "android/app/quran_app_release.jks" ]; then
-            keytool -genkey -v -keystore android/app/quran_app_release.jks -alias quran_app_key -keyalg RSA -keysize 2048 -validity 10000 -storepass quran_secure_app_2026 -keypass quran_secure_app_2026 -dname "CN=Quran Memorization App, OU=Islamic Software Development, O=Sabry AI Technologies, L=Cairo, ST=Cairo, C=EG"
-          fi
-          if [ ! -f "android/key.properties" ]; then
-            echo "storePassword=quran_secure_app_2026" > android/key.properties
-            echo "keyPassword=quran_secure_app_2026" >> android/key.properties
-            echo "keyAlias=quran_app_key" >> android/key.properties
-            echo "storeFile=quran_app_release.jks" >> android/key.properties
-          fi
-
-      - name: Build Signed Universal Release APK
-        run: |
-          set -o pipefail
-          flutter build apk --release --android-skip-build-dependency-validation -v 2>&1 | tee build_log.txt
-
-      - name: Build Signed Split-per-ABI Release APKs
-        run: |
-          flutter build apk --release --split-per-abi --android-skip-build-dependency-validation || true
-
-      - name: Capture and Push Build Log on Failure
-        if: failure()
-        run: |
-          git config --global user.name "github-actions"
-          git config --global user.email "github-actions@github.com"
-          git checkout -B debug-log
-          cp build_log.txt build_error_output.txt
-          git add build_error_output.txt
-          git commit -m "chore: capture build error log" || true
-          git push origin debug-log --force || true
-
-      - name: Prepare APK Files for Distribution
-        run: |
-          if [ -f "build/app/outputs/flutter-apk/app-release.apk" ]; then
-            cp build/app/outputs/flutter-apk/app-release.apk quran-app-release.apk
-          else
-            find build/ -name "*release.apk" -exec cp {} quran-app-release.apk \;
-          fi
-          if [ -f "build/app/outputs/flutter-apk/app-arm64-v8a-release.apk" ]; then
-            cp build/app/outputs/flutter-apk/app-arm64-v8a-release.apk quran-app-arm64.apk
-          fi
-          ls -lh *.apk
-
-      - name: Upload APKs to GitHub Artifacts
-        uses: actions/upload-artifact@v4
+      - run: flutter pub get
+      - run: flutter analyze
+      - run: flutter test
+      - run: chmod +x android/gradlew
+      - run: flutter build apk --debug
+      - uses: actions/upload-artifact@v4
         with:
-          name: quran-app-release
-          path: "*.apk"
-          retention-days: 30
-
-      - name: Publish GitHub Release with Direct Free Download
-        uses: softprops/action-gh-release@v2
-        if: github.event_name == 'workflow_dispatch' || startsWith(github.ref, 'refs/tags/') || github.ref == 'refs/heads/main' || github.ref == 'refs/heads/master'
-        with:
-          tag_name: ${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}
-          name: ${{ github.ref_type == 'tag' && format('تطبيق تحفيظ القرآن الكريم {0}', github.ref_name) || 'تطبيق تحفيظ القرآن الكريم v1.0.0 (ملف APK آمن وموقع)' }}
-          body: |
-            ## 📱 تطبيق تحفيظ القرآن الكريم والمصحف التفاعلي (Android APK)
-            
-            تم بناء وتوقيع ملفات APK بنجاح وبشكل رسمي ومجاني عبر خوادم **GitHub Actions CI/CD** بشهادة توقيع إنتاجية رقمية (Production Release Keystore معتمدة وخالية من تحذيرات الأمان).
-            
-            ---
-            
-            ### ⬇️ روابط التحميل المباشرة والمجانية:
-            1. 📱 **[تحميل ملف APK العام لجميع الأجهزة (quran-app-release.apk)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}/quran-app-release.apk)**
-            2. ⚡ **[تحميل نسخة الهواتف الحديثة سريعة التثبيت (quran-app-arm64.apk)](https://github.com/${{ github.repository }}/releases/download/${{ github.ref_type == 'tag' && github.ref_name || 'v1.0.0' }}/quran-app-arm64.apk)**
-            
-            ---
-            
-            ### 🔒 شهادة الأمان والحماية:
-            - **توقيع رقمي رسمي (Production Key):** تم إلغاء مفتاح الـ Debug واستخدام شهادة رسمية RSA 2048 معتمدة صالحة حتى عام 2054 لتجاوز كافة فحوصات الأمان على أجهزة (Realme / Oppo / Xiaomi / Samsung).
-            - **تفعيل توقيع V1 و V2 بالكامل:** لحل خطأ "فشل التحليل" (Parse Error) وحل "الحزمة غير صالحة".
-            - **معرف الحزمة الرسمي:** تحويل المعرف من `com.example.*` إلى `com.quran.memorization.mushaf` المعتمد.
-            - **ملف حماية الشبكة (Network Security Config):** لحل تحذير "خطر على الخصوصية".
-          files: |
-            quran-app-release.apk
-            quran-app-arm64.apk
-          draft: false
-          prerelease: false
+          name: quran-app-debug
+          path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14

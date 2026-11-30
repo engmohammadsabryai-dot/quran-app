@@ -3,8 +3,7 @@
 /local.properties
 GeneratedPluginRegistrant.java
 .cxx/
+key.properties
+*.jks
 
-# Release keystore for GitHub Actions CI/CD release signing
-!key.properties
-!quran_app_release.jks
 

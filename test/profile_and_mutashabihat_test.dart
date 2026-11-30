@@ -33,7 +33,7 @@ void main() {
 
   group('Mutashabihat Engine Tests', () {
     test('Matches verbal similarities by Surah and Ayah range', () {
-      final catalog = AppSeedData.mutashabihatCatalog;
+      const catalog = AppSeedData.mutashabihatCatalog;
 
       // Item 1 is Al-Baqarah 48 vs 123
       final item1 = catalog.first;

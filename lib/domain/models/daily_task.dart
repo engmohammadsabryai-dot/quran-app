@@ -54,7 +54,11 @@ class DailyTask extends Equatable {
     if (isCompleted) return false;
     final current = now ?? DateTime.now();
     final today = DateTime(current.year, current.month, current.day);
-    final taskDay = DateTime(scheduledDate.year, scheduledDate.month, scheduledDate.day);
+    final taskDay = DateTime(
+      scheduledDate.year,
+      scheduledDate.month,
+      scheduledDate.day,
+    );
     return taskDay.isBefore(today);
   }
 
@@ -107,7 +111,9 @@ class DailyTask extends Equatable {
       pageNumber: pageNumber ?? this.pageNumber,
       portionTitle: portionTitle ?? this.portionTitle,
       isCompleted: isCompleted ?? this.isCompleted,
-      completedAt: completedAt ?? this.completedAt,
+      completedAt: isCompleted == false
+          ? null
+          : (completedAt ?? this.completedAt),
       isFridayReview: isFridayReview ?? this.isFridayReview,
       compensationNote: compensationNote ?? this.compensationNote,
       prayer1FajrDone: prayer1FajrDone ?? this.prayer1FajrDone,
@@ -118,28 +124,78 @@ class DailyTask extends Equatable {
     );
   }
 
+  Map<String, dynamic> toJson() => {
+    'taskId': taskId,
+    'planId': planId,
+    'userId': userId,
+    'dayNumber': dayNumber,
+    'scheduledDate': scheduledDate.toIso8601String(),
+    'surahNumber': surahNumber,
+    'surahArabicName': surahArabicName,
+    'fromAyah': fromAyah,
+    'toAyah': toAyah,
+    'quarterIndex': quarterIndex,
+    'pageNumber': pageNumber,
+    'portionTitle': portionTitle,
+    'isCompleted': isCompleted,
+    'completedAt': completedAt?.toIso8601String(),
+    'isFridayReview': isFridayReview,
+    'compensationNote': compensationNote,
+    'prayer1FajrDone': prayer1FajrDone,
+    'prayer2DhuhrDone': prayer2DhuhrDone,
+    'prayer3AsrDone': prayer3AsrDone,
+    'prayer4MaghribDone': prayer4MaghribDone,
+    'prayer5IshaDone': prayer5IshaDone,
+  };
+
+  factory DailyTask.fromJson(Map<String, dynamic> json) => DailyTask(
+    taskId: json['taskId'] as String,
+    planId: json['planId'] as String,
+    userId: json['userId'] as String,
+    dayNumber: json['dayNumber'] as int,
+    scheduledDate: DateTime.parse(json['scheduledDate'] as String),
+    surahNumber: json['surahNumber'] as int,
+    surahArabicName: json['surahArabicName'] as String,
+    fromAyah: json['fromAyah'] as int,
+    toAyah: json['toAyah'] as int,
+    quarterIndex: json['quarterIndex'] as int?,
+    pageNumber: json['pageNumber'] as int?,
+    portionTitle: json['portionTitle'] as String,
+    isCompleted: json['isCompleted'] as bool,
+    completedAt: json['completedAt'] == null
+        ? null
+        : DateTime.parse(json['completedAt'] as String),
+    isFridayReview: json['isFridayReview'] as bool,
+    compensationNote: json['compensationNote'] as String?,
+    prayer1FajrDone: json['prayer1FajrDone'] as bool,
+    prayer2DhuhrDone: json['prayer2DhuhrDone'] as bool,
+    prayer3AsrDone: json['prayer3AsrDone'] as bool,
+    prayer4MaghribDone: json['prayer4MaghribDone'] as bool,
+    prayer5IshaDone: json['prayer5IshaDone'] as bool,
+  );
+
   @override
   List<Object?> get props => [
-        taskId,
-        planId,
-        userId,
-        dayNumber,
-        scheduledDate,
-        surahNumber,
-        surahArabicName,
-        fromAyah,
-        toAyah,
-        quarterIndex,
-        pageNumber,
-        portionTitle,
-        isCompleted,
-        completedAt,
-        isFridayReview,
-        compensationNote,
-        prayer1FajrDone,
-        prayer2DhuhrDone,
-        prayer3AsrDone,
-        prayer4MaghribDone,
-        prayer5IshaDone,
-      ];
+    taskId,
+    planId,
+    userId,
+    dayNumber,
+    scheduledDate,
+    surahNumber,
+    surahArabicName,
+    fromAyah,
+    toAyah,
+    quarterIndex,
+    pageNumber,
+    portionTitle,
+    isCompleted,
+    completedAt,
+    isFridayReview,
+    compensationNote,
+    prayer1FajrDone,
+    prayer2DhuhrDone,
+    prayer3AsrDone,
+    prayer4MaghribDone,
+    prayer5IshaDone,
+  ];
 }

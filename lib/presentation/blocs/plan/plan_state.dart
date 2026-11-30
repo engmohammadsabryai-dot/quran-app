@@ -58,13 +58,13 @@ class PlanState extends Equatable {
 
   @override
   List<Object?> get props => [
-        activePlan,
-        tasks,
-        todayTask,
-        delayedTasks,
-        analytics,
-        isLoading,
-        compensationMessage,
-        errorMessage,
-      ];
+    activePlan,
+    tasks,
+    todayTask,
+    delayedTasks,
+    analytics,
+    isLoading,
+    compensationMessage,
+    errorMessage,
+  ];
 }

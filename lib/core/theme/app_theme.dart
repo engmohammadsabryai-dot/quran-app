@@ -1,13 +1,14 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 class AdultColors {
   // Classical Islamic Palette
-  static const Color primaryGreen = Color(0xFF0F5132); // Deep emerald
+  static const Color primaryGreen = Color(0xFF1B4D3E); // Deep emerald
   static const Color primaryGreenLight = Color(0xFF1E7E4E);
-  static const Color goldAccent = Color(0xFFC59B27); // Classical gold
+  static const Color goldAccent = Color(0xFFD4AF37); // Classical gold
   static const Color goldAccentLight = Color(0xFFE2B743);
-  static const Color parchmentBackground = Color(0xFFFAF7F0); // Antique book page
+  static const Color parchmentBackground = Color(
+    0xFFFDFBF7,
+  ); // Antique book page
   static const Color surfaceCard = Color(0xFFFFFFFF);
   static const Color textPrimary = Color(0xFF1A261D);
   static const Color textSecondary = Color(0xFF556B5D);
@@ -46,15 +47,29 @@ class KidsColors {
 class AppTheme {
   // ADULT CLASSICAL THEME
   static ThemeData adultTheme({bool isDark = false}) {
-    final base = isDark ? ThemeData.dark() : ThemeData.light();
-    final bgColor = isDark ? AdultColors.darkBackground : AdultColors.parchmentBackground;
-    final surfaceColor = isDark ? AdultColors.darkSurface : AdultColors.surfaceCard;
-    final textColor = isDark ? AdultColors.darkTextPrimary : AdultColors.textPrimary;
-    final secondaryTextColor = isDark ? AdultColors.darkTextSecondary : AdultColors.textSecondary;
-    final borderColor = isDark ? AdultColors.darkBorder : AdultColors.borderLight;
+    final base = ThemeData(
+      useMaterial3: true,
+      brightness: isDark ? Brightness.dark : Brightness.light,
+      fontFamily: 'Cairo',
+      fontFamilyFallback: const ['NotoEmoji'],
+    );
+    final bgColor = isDark
+        ? AdultColors.darkBackground
+        : AdultColors.parchmentBackground;
+    final surfaceColor = isDark
+        ? AdultColors.darkSurface
+        : AdultColors.surfaceCard;
+    final textColor = isDark
+        ? AdultColors.darkTextPrimary
+        : AdultColors.textPrimary;
+    final secondaryTextColor = isDark
+        ? AdultColors.darkTextSecondary
+        : AdultColors.textSecondary;
+    final borderColor = isDark
+        ? AdultColors.darkBorder
+        : AdultColors.borderLight;
 
     return base.copyWith(
-      useMaterial3: true,
       brightness: isDark ? Brightness.dark : Brightness.light,
       scaffoldBackgroundColor: bgColor,
       primaryColor: AdultColors.primaryGreen,
@@ -74,7 +89,9 @@ class AppTheme {
         foregroundColor: textColor,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.amiri(
+        titleTextStyle: TextStyle(
+          fontFamily: 'Amiri',
+          fontFamilyFallback: const ['NotoEmoji'],
           fontSize: 22,
           fontWeight: FontWeight.bold,
           color: textColor,
@@ -83,27 +100,70 @@ class AppTheme {
       cardTheme: CardThemeData(
         color: surfaceColor,
         elevation: 1.5,
-        shadowColor: Colors.black.withOpacity(0.06),
+        shadowColor: Colors.black.withValues(alpha: 0.06),
         shape: RoundedRectangleBorder(
           borderRadius: BorderRadius.circular(12),
           side: BorderSide(color: borderColor, width: 0.8),
         ),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
       ),
-      textTheme: TextTheme(
-        displayLarge: GoogleFonts.amiri(fontSize: 32, fontWeight: FontWeight.bold, color: textColor),
-        displayMedium: GoogleFonts.amiri(fontSize: 26, fontWeight: FontWeight.bold, color: textColor),
-        titleLarge: GoogleFonts.cairo(fontSize: 18, fontWeight: FontWeight.w700, color: textColor),
-        titleMedium: GoogleFonts.cairo(fontSize: 15, fontWeight: FontWeight.w600, color: textColor),
-        bodyLarge: GoogleFonts.amiri(fontSize: 19, height: 1.9, color: textColor),
-        bodyMedium: GoogleFonts.cairo(fontSize: 14, color: secondaryTextColor),
-        labelLarge: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w600, color: Colors.white),
+      textTheme: base.textTheme.copyWith(
+        displayLarge: TextStyle(
+          fontFamily: 'Amiri',
+          fontFamilyFallback: const ['NotoEmoji'],
+          fontSize: 32,
+          fontWeight: FontWeight.bold,
+          color: textColor,
+        ),
+        displayMedium: TextStyle(
+          fontFamily: 'Amiri',
+          fontFamilyFallback: const ['NotoEmoji'],
+          fontSize: 26,
+          fontWeight: FontWeight.bold,
+          color: textColor,
+        ),
+        titleLarge: TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: const ['NotoEmoji'],
+          fontSize: 18,
+          fontWeight: FontWeight.w700,
+          color: textColor,
+        ),
+        titleMedium: TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: const ['NotoEmoji'],
+          fontSize: 15,
+          fontWeight: FontWeight.w600,
+          color: textColor,
+        ),
+        bodyLarge: TextStyle(
+          fontFamily: 'Amiri',
+          fontFamilyFallback: const ['NotoEmoji'],
+          fontSize: 19,
+          height: 1.9,
+          color: textColor,
+        ),
+        bodyMedium: TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: const ['NotoEmoji'],
+          fontSize: 14,
+          color: secondaryTextColor,
+        ),
+        labelLarge: const TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: ['NotoEmoji'],
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: Colors.white,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: AdultColors.primaryGreen,
           foregroundColor: Colors.white,
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(10),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 12),
         ),
       ),
@@ -113,7 +173,14 @@ class AppTheme {
 
   // KIDS PLAYFUL THEME (KIDS FUN THEME)
   static ThemeData kidsFunTheme() {
+    final base = ThemeData(
+      useMaterial3: true,
+      fontFamily: 'Cairo',
+      fontFamilyFallback: const ['NotoEmoji'],
+    );
     return ThemeData(
+      fontFamily: 'Cairo',
+      fontFamilyFallback: const ['NotoEmoji'],
       useMaterial3: true,
       brightness: Brightness.light,
       scaffoldBackgroundColor: KidsColors.softBackground,
@@ -129,12 +196,14 @@ class AppTheme {
         error: KidsColors.berryPink,
         onError: Colors.white,
       ),
-      appBarTheme: AppBarTheme(
+      appBarTheme: const AppBarTheme(
         backgroundColor: Colors.transparent,
         foregroundColor: KidsColors.primaryPurple,
         elevation: 0,
         centerTitle: true,
-        titleTextStyle: GoogleFonts.cairo(
+        titleTextStyle: TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: ['NotoEmoji'],
           fontSize: 22,
           fontWeight: FontWeight.w800,
           color: KidsColors.primaryPurple,
@@ -150,22 +219,66 @@ class AppTheme {
         ),
         margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
       ),
-      textTheme: TextTheme(
-        displayLarge: GoogleFonts.cairo(fontSize: 30, fontWeight: FontWeight.w900, color: KidsColors.primaryPurple),
-        displayMedium: GoogleFonts.cairo(fontSize: 24, fontWeight: FontWeight.w800, color: KidsColors.primaryPurple),
-        titleLarge: GoogleFonts.cairo(fontSize: 18, fontWeight: FontWeight.w800, color: const Color(0xFF2B2D42)),
-        titleMedium: GoogleFonts.cairo(fontSize: 16, fontWeight: FontWeight.w700, color: const Color(0xFF4A4E69)),
-        bodyLarge: GoogleFonts.amiri(fontSize: 22, height: 2.0, color: const Color(0xFF1D2D44)),
-        bodyMedium: GoogleFonts.cairo(fontSize: 14, fontWeight: FontWeight.w600, color: const Color(0xFF6C757D)),
-        labelLarge: GoogleFonts.cairo(fontSize: 16, fontWeight: FontWeight.w800, color: Colors.white),
+      textTheme: base.textTheme.copyWith(
+        displayLarge: const TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: ['NotoEmoji'],
+          fontSize: 30,
+          fontWeight: FontWeight.w900,
+          color: KidsColors.primaryPurple,
+        ),
+        displayMedium: const TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: ['NotoEmoji'],
+          fontSize: 24,
+          fontWeight: FontWeight.w800,
+          color: KidsColors.primaryPurple,
+        ),
+        titleLarge: const TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: ['NotoEmoji'],
+          fontSize: 18,
+          fontWeight: FontWeight.w800,
+          color: Color(0xFF2B2D42),
+        ),
+        titleMedium: const TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: ['NotoEmoji'],
+          fontSize: 16,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF4A4E69),
+        ),
+        bodyLarge: const TextStyle(
+          fontFamily: 'Amiri',
+          fontFamilyFallback: ['NotoEmoji'],
+          fontSize: 22,
+          height: 2.0,
+          color: Color(0xFF1D2D44),
+        ),
+        bodyMedium: const TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: ['NotoEmoji'],
+          fontSize: 14,
+          fontWeight: FontWeight.w600,
+          color: Color(0xFF6C757D),
+        ),
+        labelLarge: const TextStyle(
+          fontFamily: 'Cairo',
+          fontFamilyFallback: ['NotoEmoji'],
+          fontSize: 16,
+          fontWeight: FontWeight.w800,
+          color: Colors.white,
+        ),
       ),
       elevatedButtonTheme: ElevatedButtonThemeData(
         style: ElevatedButton.styleFrom(
           backgroundColor: KidsColors.sunnyOrange,
           foregroundColor: Colors.white,
           elevation: 5,
-          shadowColor: KidsColors.sunnyOrange.withOpacity(0.5),
-          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(20)),
+          shadowColor: KidsColors.sunnyOrange.withValues(alpha: 0.5),
+          shape: RoundedRectangleBorder(
+            borderRadius: BorderRadius.circular(20),
+          ),
           padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 14),
         ),
       ),

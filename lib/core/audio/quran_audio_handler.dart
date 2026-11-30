@@ -3,10 +3,28 @@ import 'package:just_audio/just_audio.dart';
 
 class QuranAudioHandler extends BaseAudioHandler with SeekHandler {
   final AudioPlayer _player;
+  bool? _enginePlaying;
+  bool _interval = false;
+  void updateEnginePlayback(bool playing, bool interval) {
+    if (_enginePlaying == playing && _interval == interval) return;
+    _enginePlaying = playing;
+    _interval = interval;
+    _broadcastState(null);
+  }
+
+  void updateDuration(Duration? duration) {
+    final item = mediaItem.value;
+    if (item != null && duration != null) {
+      mediaItem.add(item.copyWith(duration: duration));
+    }
+  }
 
   // Callbacks for skip actions to be handled by repetition loop engine
   void Function()? onSkipNext;
   void Function()? onSkipPrevious;
+  Future<void> Function()? onPlay;
+  Future<void> Function()? onPause;
+  Future<void> Function()? onStop;
 
   QuranAudioHandler(this._player) {
     // Listen to player state and broadcast to OS
@@ -30,20 +48,26 @@ class QuranAudioHandler extends BaseAudioHandler with SeekHandler {
       MediaItem(
         id: id,
         album: 'مصحف الحفظ',
-        title: 'سورة $surahName - الآية $ayahNumber',
+        title: ayahNumber > 0
+            ? 'سورة $surahName - الآية $ayahNumber'
+            : 'سورة $surahName كاملة',
         artist: reciterName,
         duration: duration,
         artUri: artUri,
-        displayTitle: 'سورة $surahName - الآية $ayahNumber',
+        displayTitle: ayahNumber > 0
+            ? 'سورة $surahName - الآية $ayahNumber'
+            : 'سورة $surahName كاملة',
         displaySubtitle: reciterName,
         displayDescription: 'تكرار الحفظ والورد القرآني',
       ),
     );
   }
 
-  void _broadcastState(PlaybackEvent event) {
-    final isPlaying = _player.playing;
-    final processingState = _player.processingState;
+  void _broadcastState(PlaybackEvent? event) {
+    final isPlaying = _enginePlaying ?? _player.playing;
+    final processingState = _interval
+        ? ProcessingState.ready
+        : _player.processingState;
 
     playbackState.add(
       playbackState.value.copyWith(
@@ -70,20 +94,24 @@ class QuranAudioHandler extends BaseAudioHandler with SeekHandler {
         updatePosition: _player.position,
         bufferedPosition: _player.bufferedPosition,
         speed: _player.speed,
-        queueIndex: event.currentIndex,
+        queueIndex: event?.currentIndex,
       ),
     );
   }
 
   @override
-  Future<void> play() => _player.play();
+  Future<void> play() => onPlay?.call() ?? _player.play();
 
   @override
-  Future<void> pause() => _player.pause();
+  Future<void> pause() => onPause?.call() ?? _player.pause();
 
   @override
   Future<void> stop() async {
-    await _player.stop();
+    if (onStop != null) {
+      await onStop!();
+    } else {
+      await _player.stop();
+    }
     await super.stop();
   }
 

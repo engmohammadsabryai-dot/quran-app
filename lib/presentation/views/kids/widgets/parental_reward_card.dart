@@ -1,5 +1,4 @@
 import 'package:flutter/material.dart';
-import 'package:google_fonts/google_fonts.dart';
 
 import '../../../../core/theme/app_theme.dart';
 import '../../../../domain/models/parental_reward.dart';
@@ -7,19 +6,28 @@ import '../../../../domain/models/parental_reward.dart';
 class ParentalRewardCard extends StatelessWidget {
   final ParentalReward reward;
   final int currentQuartersCount;
+  final int currentStreak;
   final VoidCallback onClaim;
 
   const ParentalRewardCard({
     super.key,
     required this.reward,
     required this.currentQuartersCount,
+    this.currentStreak = 0,
     required this.onClaim,
   });
 
   @override
   Widget build(BuildContext context) {
-    final progress = (currentQuartersCount / reward.targetQuarterMilestone).clamp(0.0, 1.0);
-    final isMilestoneReached = currentQuartersCount >= reward.targetQuarterMilestone;
+    final progress = reward.targetQuarterMilestone <= 0
+        ? 1.0
+        : (currentQuartersCount / reward.targetQuarterMilestone).clamp(
+            0.0,
+            1.0,
+          );
+    final isMilestoneReached =
+        currentQuartersCount >= reward.targetQuarterMilestone &&
+        currentStreak >= reward.targetStreakMilestone;
 
     return Container(
       margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
@@ -31,13 +39,14 @@ class ParentalRewardCard extends StatelessWidget {
           color: reward.isClaimed
               ? Colors.grey.shade300
               : isMilestoneReached
-                  ? KidsColors.sunnyOrange
-                  : const Color(0xFFE2D4F0),
+              ? KidsColors.sunnyOrange
+              : const Color(0xFFE2D4F0),
           width: isMilestoneReached ? 2 : 1.2,
         ),
         boxShadow: [
           BoxShadow(
-            color: (isMilestoneReached ? KidsColors.sunnyOrange : Colors.black).withOpacity(0.06),
+            color: (isMilestoneReached ? KidsColors.sunnyOrange : Colors.black)
+                .withValues(alpha: 0.06),
             blurRadius: 10,
             offset: const Offset(0, 4),
           ),
@@ -53,12 +62,18 @@ class ParentalRewardCard extends StatelessWidget {
                 width: 44,
                 height: 44,
                 decoration: BoxDecoration(
-                  color: isMilestoneReached ? KidsColors.sunnyOrange.withOpacity(0.15) : Colors.grey.shade100,
+                  color: isMilestoneReached
+                      ? KidsColors.sunnyOrange.withValues(alpha: 0.15)
+                      : Colors.grey.shade100,
                   shape: BoxShape.circle,
                 ),
                 child: Center(
                   child: Text(
-                    reward.isClaimed ? '🎁' : isMilestoneReached ? '🏆' : '🔒',
+                    reward.isClaimed
+                        ? '🎁'
+                        : isMilestoneReached
+                        ? '🏆'
+                        : '🔒',
                     style: const TextStyle(fontSize: 22),
                   ),
                 ),
@@ -70,15 +85,19 @@ class ParentalRewardCard extends StatelessWidget {
                   children: [
                     Text(
                       reward.title,
-                      style: GoogleFonts.cairo(
+                      style: const TextStyle(
+                        fontFamily: 'Cairo',
+                        fontFamilyFallback: ['NotoEmoji'],
                         fontSize: 14.5,
                         fontWeight: FontWeight.bold,
-                        color: const Color(0xFF1E293B),
+                        color: Color(0xFF1E293B),
                       ),
                     ),
                     Text(
                       reward.description,
-                      style: GoogleFonts.cairo(
+                      style: TextStyle(
+                        fontFamily: 'Cairo',
+                        fontFamilyFallback: const ['NotoEmoji'],
                         fontSize: 12,
                         color: Colors.grey.shade600,
                       ),
@@ -88,7 +107,10 @@ class ParentalRewardCard extends StatelessWidget {
               ),
               if (reward.isClaimed)
                 Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+                  padding: const EdgeInsets.symmetric(
+                    horizontal: 8,
+                    vertical: 4,
+                  ),
                   decoration: BoxDecoration(
                     color: Colors.green.shade50,
                     borderRadius: BorderRadius.circular(10),
@@ -96,7 +118,13 @@ class ParentalRewardCard extends StatelessWidget {
                   ),
                   child: Text(
                     'تم استلام الجائزة 🎉',
-                    style: GoogleFonts.cairo(fontSize: 11, fontWeight: FontWeight.bold, color: Colors.green.shade800),
+                    style: TextStyle(
+                      fontFamily: 'Cairo',
+                      fontFamilyFallback: const ['NotoEmoji'],
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      color: Colors.green.shade800,
+                    ),
                   ),
                 ),
             ],
@@ -109,11 +137,23 @@ class ParentalRewardCard extends StatelessWidget {
             children: [
               Text(
                 'الهدف: حفظ ${reward.targetQuarterMilestone} أرباع',
-                style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.w600, color: KidsColors.primaryPurple),
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontFamilyFallback: ['NotoEmoji'],
+                  fontSize: 12,
+                  fontWeight: FontWeight.w600,
+                  color: KidsColors.primaryPurple,
+                ),
               ),
               Text(
                 '$currentQuartersCount / ${reward.targetQuarterMilestone}',
-                style: GoogleFonts.cairo(fontSize: 12, fontWeight: FontWeight.bold, color: const Color(0xFF1E293B)),
+                style: const TextStyle(
+                  fontFamily: 'Cairo',
+                  fontFamilyFallback: ['NotoEmoji'],
+                  fontSize: 12,
+                  fontWeight: FontWeight.bold,
+                  color: Color(0xFF1E293B),
+                ),
               ),
             ],
           ),
@@ -125,7 +165,9 @@ class ParentalRewardCard extends StatelessWidget {
               minHeight: 8,
               backgroundColor: Colors.grey.shade100,
               valueColor: AlwaysStoppedAnimation<Color>(
-                isMilestoneReached ? KidsColors.grassGreen : KidsColors.sunnyOrange,
+                isMilestoneReached
+                    ? KidsColors.grassGreen
+                    : KidsColors.sunnyOrange,
               ),
             ),
           ),
@@ -138,11 +180,19 @@ class ParentalRewardCard extends StatelessWidget {
               style: ElevatedButton.styleFrom(
                 backgroundColor: KidsColors.sunnyOrange,
                 padding: const EdgeInsets.symmetric(vertical: 10),
-                shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(14)),
+                shape: RoundedRectangleBorder(
+                  borderRadius: BorderRadius.circular(14),
+                ),
               ),
-              child: Text(
+              child: const Text(
                 'فتح واستلام الجائزة مع الوالدين! 🎉',
-                style: GoogleFonts.cairo(fontSize: 13.5, fontWeight: FontWeight.bold, color: Colors.white),
+                style: TextStyle(
+                  fontFamily: 'Cairo',
+                  fontFamilyFallback: ['NotoEmoji'],
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.bold,
+                  color: Colors.white,
+                ),
               ),
             ),
           ],

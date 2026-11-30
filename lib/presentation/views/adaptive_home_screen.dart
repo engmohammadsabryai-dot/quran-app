@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../blocs/kids/kids_garden_cubit.dart';
+import '../blocs/audio/audio_cubit.dart';
 import '../blocs/plan/plan_bloc.dart';
 import '../blocs/plan/plan_event.dart';
 import '../blocs/profile/profile_bloc.dart';
@@ -10,9 +11,12 @@ import '../blocs/profile/profile_state.dart';
 import 'adult/adult_classical_home_view.dart';
 import 'kids/kids_interactive_home_view.dart';
 import 'onboarding/user_welcome_setup_dialog.dart';
+import 'profile/profile_switcher_sheet.dart';
+import '../../core/audio/audio_player_port.dart';
 
 class AdaptiveHomeScreen extends StatefulWidget {
-  const AdaptiveHomeScreen({super.key});
+  final AudioPlayerPort? introPlayer;
+  const AdaptiveHomeScreen({super.key, this.introPlayer});
 
   @override
   State<AdaptiveHomeScreen> createState() => _AdaptiveHomeScreenState();
@@ -24,18 +28,27 @@ class _AdaptiveHomeScreenState extends State<AdaptiveHomeScreen> {
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<ProfileBloc, ProfileState>(
+      listenWhen: (a, b) => a.activeProfile != b.activeProfile,
       listener: (context, state) {
         if (state.activeProfile != null) {
+          context.read<AudioCubit>().stop();
           // Trigger plan loading for the active user
-          context.read<PlanBloc>().add(LoadPlanForUserEvent(state.activeProfile!.userId));
+          context.read<PlanBloc>().add(
+            LoadPlanForUserEvent(state.activeProfile!.userId),
+          );
 
           // If child mode, personalize mascot name
           if (state.isKidsMode) {
-            context.read<KidsGardenCubit>().setMascotName(state.activeProfile!.name);
+            context.read<KidsGardenCubit>().bindProfile(state.activeProfile!);
           }
         }
       },
       builder: (context, state) {
+        if (state.isLoading) {
+          return const Scaffold(
+            body: Center(child: CircularProgressIndicator()),
+          );
+        }
         // 1. Initial User Welcome Window with Surah Al-Hijr Ayah 9 recitation by Mahmoud Khalil Al-Husary
         if (!_hasEnteredApp) {
           return Scaffold(
@@ -43,6 +56,7 @@ class _AdaptiveHomeScreenState extends State<AdaptiveHomeScreen> {
             body: SafeArea(
               child: Center(
                 child: UserWelcomeSetupDialog(
+                  introPlayer: widget.introPlayer,
                   existingProfile: state.activeProfile,
                   onComplete: () {
                     setState(() {
@@ -66,12 +80,16 @@ class _AdaptiveHomeScreenState extends State<AdaptiveHomeScreen> {
             },
             child: isKidsMode
                 ? KidsInteractiveHomeView(
-                    key: const ValueKey('KidsModeView'),
-                    onSwitchProfile: () => setState(() => _hasEnteredApp = false),
+                    key: ValueKey(
+                      'KidsModeView-${state.activeProfile?.userId}',
+                    ),
+                    onSwitchProfile: () => ProfileSwitcherSheet.show(context),
                   )
                 : AdultClassicalHomeView(
-                    key: const ValueKey('AdultModeView'),
-                    onSwitchProfile: () => setState(() => _hasEnteredApp = false),
+                    key: ValueKey(
+                      'AdultModeView-${state.activeProfile?.userId}',
+                    ),
+                    onSwitchProfile: () => ProfileSwitcherSheet.show(context),
                   ),
           ),
         );
