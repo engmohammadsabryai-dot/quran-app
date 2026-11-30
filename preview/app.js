@@ -185,8 +185,44 @@ const recitersDatabase = [
     directUrl: 'https://cdn.mp3quran.net/audio/maher-muaiqly/r1/',
     style: 'تلاوة ندية مؤثرة وسلسة'
   },
+  {
+    id: 'mustafa_azzawi',
+    name: 'الشيخ مصطفى رعد العزاوي',
+    riwayah: 'hafs',
+    sourceType: 'surah',
+    subfolder: 'mustafa_azzawi',
+    directUrl: 'https://cdn.mp3quran.net/audio/mustafa-azzawi/r1/',
+    style: 'ترتيل عراقي شجي خاشع ومتقن'
+  },
+  {
+    id: 'abdulrasheed_soufi',
+    name: 'الشيخ عبد الرشيد صوفي (حفص)',
+    riwayah: 'hafs',
+    sourceType: 'surah',
+    subfolder: 'abdulrasheed_soufi',
+    directUrl: 'https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r3/',
+    style: 'حفص عن عاصم — ترتيل هادئ متقن ومحكم'
+  },
 
   // --- 2. رواية ورش عن نافع ---
+  {
+    id: 'husary_warsh',
+    name: 'الشيخ محمود خليل الحصري (ورش)',
+    riwayah: 'warsh',
+    sourceType: 'surah',
+    subfolder: 'Husary_128kbps',
+    directUrl: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r3/',
+    style: 'ورش عن نافع - مرتل محكم الأصول ومخارج الحروف'
+  },
+  {
+    id: 'kouchi_warsh',
+    name: 'الشيخ العيون الكوشي (ورش)',
+    riwayah: 'warsh',
+    sourceType: 'surah',
+    subfolder: 'laayoun_kouchi',
+    directUrl: 'https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/',
+    style: 'ورش عن نافع - قراءة مغربية خاشعة متقنة'
+  },
   {
     id: 'dosary_warsh',
     name: 'الشيخ إبراهيم الدوسري (ورش)',
@@ -208,6 +244,24 @@ const recitersDatabase = [
 
   // --- 3. رواية قالون عن نافع ---
   {
+    id: 'hudhaifi_qaloon',
+    name: 'الشيخ علي بن عبد الرحمن الحذيفي (قالون)',
+    riwayah: 'qaloon',
+    sourceType: 'surah',
+    subfolder: 'Hudhaify_128kbps',
+    directUrl: 'https://cdn.mp3quran.net/audio/ali-hudhaifi/r2/',
+    style: 'ترتيل متأنٍ برواية قالون عن نافع المدني'
+  },
+  {
+    id: 'dokali_qaloon',
+    name: 'الشيخ الدوكالي محمد العالم (قالون)',
+    riwayah: 'qaloon',
+    sourceType: 'surah',
+    subfolder: 'dokali_alim',
+    directUrl: 'https://cdn.mp3quran.net/audio/dokali-alim/r1/',
+    style: 'قالون عن نافع - مرتل هادئ ومتقن'
+  },
+  {
     id: 'husary_qaloon',
     name: 'الشيخ محمود خليل الحصري (قالون)',
     riwayah: 'qaloon',
@@ -216,17 +270,17 @@ const recitersDatabase = [
     directUrl: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r5/',
     style: 'قراءة محققة متقنة لأصول قالون وسكتاته وقصره'
   },
-  {
-    id: 'hudhaifi_qaloon',
-    name: 'الشيخ علي بن عبد الرحمن الحذيفي (قالون)',
-    riwayah: 'qaloon',
-    sourceType: 'everyayah',
-    subfolder: 'Hudhaify_128kbps',
-    directUrl: 'https://cdn.mp3quran.net/audio/ali-hudhaifi/r2/',
-    style: 'ترتيل متأنٍ برواية قالون عن نافع المدني'
-  },
 
   // --- 4. قراءة حمزة والكسائي وأبي عمرو ---
+  {
+    id: 'soufi_hamzah',
+    name: 'الشيخ عبد الرشيد صوفي (خلف عن حمزة)',
+    riwayah: 'hamzah',
+    sourceType: 'surah',
+    subfolder: 'soufi_hamzah',
+    directUrl: 'https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r1/',
+    style: 'خلف عن حمزة - قراءة متقنة بالتحقيق والسكت'
+  },
   {
     id: 'hudhaifi_hamzah',
     name: 'الشيخ علي الحذيفي (حمزة والكسائي)',
@@ -237,6 +291,15 @@ const recitersDatabase = [
     style: 'قراءة متقنة بالتحقيق والمد المنفصل وإتقان الأحكام'
   },
   {
+    id: 'saltani_kisai',
+    name: 'الشيخ مفتاح السلطني (الكسائي)',
+    riwayah: 'kisai',
+    sourceType: 'surah',
+    subfolder: 'saltani_kisai',
+    directUrl: 'https://cdn.mp3quran.net/audio/muftah-saltani/r2/',
+    style: 'الدوري عن الكسائي - قراءة متقنة بالإمالات'
+  },
+  {
     id: 'husary_kisai',
     name: 'الشيخ محمود خليل الحصري (الكسائي)',
     riwayah: 'kisai',
@@ -244,6 +307,15 @@ const recitersDatabase = [
     subfolder: 'Husary_128kbps',
     directUrl: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r4/',
     style: 'قراءة رصينة بإمالات الكسائي وأبي الحارث والدوري'
+  },
+  {
+    id: 'soufi_soosi',
+    name: 'الشيخ عبد الرشيد صوفي (السوسي)',
+    riwayah: 'soosi',
+    sourceType: 'surah',
+    subfolder: 'soufi_soosi',
+    directUrl: 'https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r2/',
+    style: 'السوسي عن أبي عمرو - قراءة محققة بالإدغام الكبير'
   },
   {
     id: 'hudhaifi_soosi',
@@ -853,6 +925,12 @@ function getAudioUrl(surah, ayah, reciterKey) {
   } else if (recId.includes('hudhaif')) {
     if (surah === 2 && ayah >= 1 && ayah <= 5) return `/audio/hudhaifi_2_${ayah}.wav`;
     if (surah === 112 && ayah >= 1 && ayah <= 4) return `/audio/hudhaifi_112_${ayah}.wav`;
+  }
+
+  // 1.5. Whole-surah CDN streaming for non-Hafs or surah-based reciters
+  if (reciter && (reciter.sourceType === 'surah' || reciter.riwayah !== 'hafs') && reciter.directUrl) {
+    const surahPadded = String(surah).padStart(3, '0');
+    return `${reciter.directUrl}${surahPadded}.mp3`;
   }
 
   // 2. High-Fidelity Discrete Ayah-by-Ayah Audio Stream from EveryAyah CDN

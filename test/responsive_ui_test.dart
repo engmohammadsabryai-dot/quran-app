@@ -190,7 +190,11 @@ void main() {
       await tester.ensureVisible(selector);
       await tester.tap(selector);
       await _warm(tester);
-      final reader = find.text('عبد الرشيد صوفي');
+      final reader = find.text(
+        AppConstants.availableReciters
+            .firstWhere((r) => r.id == 'abdulrasheed_soufi')
+            .nameArabic,
+      );
       await tester.scrollUntilVisible(
         reader,
         150,

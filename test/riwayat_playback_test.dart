@@ -69,19 +69,49 @@ void main() {
         expect(riwayah.isSupported, isTrue);
         expect(readers, isNotEmpty);
         if (riwayah.id == 'hafs') continue;
-        final row = (evidence['readings'] as List).singleWhere(
-          (r) => r['riwayah'] == riwayah.id,
-        );
-        expect(readers.first.nameArabic, row['reciter']);
-        expect(readers.first.directUrl, row['server']);
-        expect(row['surah_total'], 114);
-        expect(
-          File('assets/audio/riwayah_${readers.first.id}_001.mp3').lengthSync(),
-          greaterThan(10000),
-        );
+        for (final reader in readers) {
+          final row = (evidence['readings'] as List).singleWhere(
+            (r) => r['app_id'] == reader.id,
+          );
+          expect(reader.nameArabic, row['reciter']);
+          expect(reader.directUrl, row['server']);
+          expect(row['surah_total'], 114);
+          expect(
+            File('assets/audio/riwayah_${reader.id}_001.mp3').lengthSync(),
+            greaterThan(10000),
+          );
+        }
       }
     },
   );
+  test('Every non-Hafs reciter loads verified offline Fatiha asset', () async {
+    for (final riwayah in AppConstants.availableRiwayat.where(
+      (r) => r.id != 'hafs',
+    )) {
+      for (final reader in AppConstants.getRecitersForRiwayah(riwayah.id)) {
+        final port = FakeAudioPort();
+        final service = HybridAudioPlayerService(
+          backend: port,
+          configureSession: false,
+        );
+        service.setRepetitionSettings(reciter: reader);
+        await service.loadAyahPortion(const [
+          AyahPlaybackItem(
+            surahNumber: 1,
+            ayahNumber: 1,
+            surahArabicName: 'الفاتحة',
+          ),
+        ]);
+        expect(service.currentState.currentItem?.isWholeSurah, isTrue);
+        expect(
+          (port.lastSource as UriAudioSource).uri.toString(),
+          contains('riwayah_${reader.id}_001.mp3'),
+        );
+        await service.dispose();
+      }
+    }
+  });
+
   for (final riwayah in AppConstants.availableRiwayat.where(
     (r) => r.id != 'hafs',
   )) {
