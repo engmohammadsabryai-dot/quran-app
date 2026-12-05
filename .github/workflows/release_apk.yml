@@ -34,11 +34,15 @@ jobs:
             echo "keyPassword=$KEY_PW"
             echo "keyAlias=$KEY_ALIAS"
           } > android/key.properties
+      - name: Generate Mushaf page assets
+        run: python3 tool/fetch_mushaf_assets.py
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
       - run: chmod +x android/gradlew
       - run: flutter build apk --release
+      - name: Report APK size
+        run: ls -l build/app/outputs/flutter-apk/*.apk
       - uses: actions/upload-artifact@v4
         with:
           name: quran-app-release
