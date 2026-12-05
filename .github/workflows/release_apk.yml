@@ -1,6 +1,8 @@
 name: Build signed release APK
 on:
   workflow_dispatch:
+  push:
+    branches: [fix/audio-assets]
 permissions:
   contents: read
 jobs:
@@ -41,11 +43,16 @@ jobs:
       - run: flutter test
       - run: chmod +x android/gradlew
       - run: flutter build apk --release
-      - name: Report APK size
-        run: ls -l build/app/outputs/flutter-apk/*.apk
+      - run: flutter build appbundle --release
+      - name: Report APK and AAB size
+        run: |
+          ls -l build/app/outputs/flutter-apk/*.apk
+          ls -l build/app/outputs/bundle/release/*.aab
       - uses: actions/upload-artifact@v4
         with:
           name: quran-app-release
-          path: build/app/outputs/flutter-apk/app-release.apk
+          path: |
+            build/app/outputs/flutter-apk/app-release.apk
+            build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14
