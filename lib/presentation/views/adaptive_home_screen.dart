@@ -31,7 +31,7 @@ class _AdaptiveHomeScreenState extends State<AdaptiveHomeScreen> {
       listenWhen: (a, b) => a.activeProfile != b.activeProfile,
       listener: (context, state) {
         if (state.activeProfile != null) {
-          context.read<AudioCubit>().stop();
+          context.read<AudioCubit>().stop(clearQueue: true);
           // Trigger plan loading for the active user
           context.read<PlanBloc>().add(
             LoadPlanForUserEvent(state.activeProfile!.userId),

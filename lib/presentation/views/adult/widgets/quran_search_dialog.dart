@@ -106,25 +106,30 @@ class _QuranSearchDialogState extends State<QuranSearchDialog> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.spaceBetween,
               children: [
-                const Row(
-                  children: [
-                    Icon(
-                      Icons.search_rounded,
-                      color: AdultColors.primaryGreen,
-                      size: 24,
-                    ),
-                    SizedBox(width: 8),
-                    Text(
-                      'البحث في القرآن الكريم',
-                      style: TextStyle(
-                        fontFamily: 'Amiri',
-                        fontFamilyFallback: ['NotoEmoji'],
-                        fontSize: 20,
-                        fontWeight: FontWeight.bold,
+                const Expanded(
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.search_rounded,
                         color: AdultColors.primaryGreen,
+                        size: 24,
                       ),
-                    ),
-                  ],
+                      SizedBox(width: 8),
+                      Flexible(
+                        child: Text(
+                          'البحث في القرآن الكريم',
+                          overflow: TextOverflow.ellipsis,
+                          style: TextStyle(
+                            fontFamily: 'Amiri',
+                            fontFamilyFallback: ['NotoEmoji'],
+                            fontSize: 20,
+                            fontWeight: FontWeight.bold,
+                            color: AdultColors.primaryGreen,
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
                 IconButton(
                   icon: const Icon(Icons.close_rounded),
@@ -322,10 +327,16 @@ class _QuranSearchDialogState extends State<QuranSearchDialog> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             // Top info: Surah & Ayah metadata
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
+            Wrap(
+              spacing: 6,
+              runSpacing: 6,
+              alignment: WrapAlignment.spaceBetween,
+              crossAxisAlignment: WrapCrossAlignment.center,
               children: [
-                Row(
+                Wrap(
+                  spacing: 6,
+                  runSpacing: 4,
+                  crossAxisAlignment: WrapCrossAlignment.center,
                   children: [
                     Container(
                       padding: const EdgeInsets.symmetric(
@@ -347,7 +358,6 @@ class _QuranSearchDialogState extends State<QuranSearchDialog> {
                         ),
                       ),
                     ),
-                    const SizedBox(width: 6),
                     Container(
                       padding: const EdgeInsets.symmetric(
                         horizontal: 7,

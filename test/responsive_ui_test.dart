@@ -473,4 +473,59 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'QuranSearchDialog renders results without overflow at 320px and 1.4x scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final f = _Fixture();
+      await tester.pumpWidget(
+        f.host(
+          Scaffold(body: QuranSearchDialog(onSelectVerse: (_, __, ___) {})),
+          scale: 1.4,
+        ),
+      );
+      await _warm(tester);
+      await tester.enterText(find.byType(TextField), 'الصمد');
+      await _warm(tester);
+      expect(find.byIcon(Icons.play_circle_outline), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(f.close);
+    },
+  );
+
+  testWidgets(
+    'RiwayahListeningCard starts full surah playback when currentItem is null',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final f = _Fixture();
+      f.audio.setRepetitionSettings(
+        reciter: AppConstants.availableReciters.firstWhere(
+          (r) => r.id == 'kouchi_warsh',
+        ),
+      );
+      expect(f.audio.state.currentItem, isNull);
+      await tester.pumpWidget(
+        f.host(const Scaffold(body: RiwayahListeningCard(surahNumber: 112))),
+      );
+      await _warm(tester);
+      await tester.tap(find.text('تشغيل السورة'));
+      await _warm(tester);
+      expect(f.audio.state.currentItem?.surahNumber, 112);
+      expect(f.audio.state.currentItem?.isWholeSurah, isTrue);
+      expect(f.audio.state.currentItem?.ayahNumber, 0);
+      expect(f.audio.state.isPlaying, isTrue);
+      expect(f.port.playCalls, 1);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(f.close);
+    },
+  );
 }

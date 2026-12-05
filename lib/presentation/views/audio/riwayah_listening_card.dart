@@ -49,7 +49,21 @@ class RiwayahListeningCard extends StatelessWidget {
             const SizedBox(height: 8),
             Center(
               child: ElevatedButton.icon(
-                onPressed: () => context.read<AudioCubit>().togglePlayPause(),
+                onPressed: () {
+                  final audio = context.read<AudioCubit>();
+                  if (state.currentItem == null ||
+                      state.currentItem!.surahNumber != surahNumber) {
+                    final surah = AppConstants.getSurah(surahNumber);
+                    audio.playAyahRange(
+                      surahNumber: surahNumber,
+                      surahArabicName: surah.nameArabic,
+                      fromAyah: 1,
+                      toAyah: surah.totalAyahs,
+                    );
+                  } else {
+                    audio.togglePlayPause();
+                  }
+                },
                 icon: Icon(
                   state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 ),

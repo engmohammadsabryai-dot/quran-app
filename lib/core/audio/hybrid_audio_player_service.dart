@@ -88,6 +88,7 @@ class PlaybackProgressState {
 
   PlaybackProgressState copyWith({
     AyahPlaybackItem? currentItem,
+    bool clearCurrentItem = false,
     int? currentAyahIndex,
     int? totalAyahs,
     int? currentAyahRepeatCount,
@@ -111,7 +112,7 @@ class PlaybackProgressState {
     bool clearNotice = false,
   }) {
     return PlaybackProgressState(
-      currentItem: currentItem ?? this.currentItem,
+      currentItem: clearCurrentItem ? null : (currentItem ?? this.currentItem),
       currentAyahIndex: currentAyahIndex ?? this.currentAyahIndex,
       totalAyahs: totalAyahs ?? this.totalAyahs,
       currentAyahRepeatCount:
@@ -688,17 +689,6 @@ class HybridAudioPlayerService {
         end: Duration(milliseconds: (row['end_time'] as num).round()),
       );
     }
-    if (reader.sourceType == 'bundled') {
-      if (!((item.surahNumber == 2 && item.ayahNumber <= 5) ||
-          item.surahNumber == 112)) {
-        throw StateError(
-          'المتاح محليًا لهذا القارئ: البقرة ١–٥ والإخلاص. اختر قارئًا آخر لبقية الآيات.',
-        );
-      }
-      return AudioSource.asset(
-        'assets/audio/azzawi_${item.surahNumber}_${item.ayahNumber}.wav',
-      );
-    }
     return _resolveAudioSource(
       item.surahNumber,
       item.ayahNumber,
@@ -768,7 +758,7 @@ class HybridAudioPlayerService {
       if (_isDisposed || token != _generation) return;
       final source = _prefetched.remove(key) ?? await _source(item, reader);
       if (_isDisposed || token != _generation) return;
-      await _player.load(source);
+      await _loadWithFallback(source, item, reader, token);
       if (_isDisposed || token != _generation) return;
       _loadedKey = key;
       _preparingSource = false;
@@ -788,6 +778,76 @@ class HybridAudioPlayerService {
     } catch (e) {
       if (token == _generation) _fail(e);
     }
+  }
+
+  Future<void> _loadWithFallback(
+    AudioSource primary,
+    AyahPlaybackItem item,
+    ReciterInfo reader,
+    int token,
+  ) async {
+    try {
+      await _player.load(primary);
+      return;
+    } catch (primaryError) {
+      if (sourceResolver != null ||
+          primaryError is StateError ||
+          _isDisposed ||
+          token != _generation) {
+        rethrow;
+      }
+      final fallbacks = _fallbackSources(primary, item, reader);
+      if (fallbacks.isEmpty) rethrow;
+      Object lastError = primaryError;
+      for (final fallback in fallbacks) {
+        if (_isDisposed || token != _generation) return;
+        try {
+          await _player.load(fallback);
+          return;
+        } catch (e) {
+          lastError = e;
+        }
+      }
+      throw lastError;
+    }
+  }
+
+  List<AudioSource> _fallbackSources(
+    AudioSource primary,
+    AyahPlaybackItem item,
+    ReciterInfo reader,
+  ) {
+    final uri = primary is ClippingAudioSource
+        ? primary.child.uri
+        : (primary is UriAudioSource ? primary.uri : null);
+    if (uri == null || uri.scheme != 'https') return const [];
+    final candidates = <String>[];
+    if (item.isWholeSurah ||
+        reader.sourceType == 'surah' ||
+        reader.sourceType == 'azzawi-timed' ||
+        reader.timingReadId != null) {
+      final fb = reader.getSurahFallbackUrl(item.surahNumber);
+      if (fb != null && fb != uri.toString()) candidates.add(fb);
+    } else if (reader.sourceType == 'everyayah' &&
+        reader.cdnSubfolder.isNotEmpty) {
+      for (final mirror in reader.getAyahAudioMirrors(
+        item.surahNumber,
+        item.ayahNumber,
+      )) {
+        if (mirror != uri.toString()) candidates.add(mirror);
+      }
+    }
+    return candidates.map((url) {
+      final uriSource = AudioSource.uri(Uri.parse(url));
+      if (primary is ClippingAudioSource) {
+        return ClippingAudioSource(
+          child: uriSource,
+          start: primary.start,
+          end: primary.end,
+        );
+      }
+      return uriSource;
+    }).toList();
   }
 
   void _fail(Object error) {
@@ -889,7 +949,7 @@ class HybridAudioPlayerService {
     );
   }
 
-  Future<void> stop() async {
+  Future<void> stop({bool clearQueue = false}) async {
     _completionArmed = false;
     _preparingSource = false;
     _generation++;
@@ -897,16 +957,25 @@ class HybridAudioPlayerService {
     _delayTimer?.cancel();
     _remainingDelay = 0;
     _loadedKey = null;
-    _cursor.reset();
+    if (clearQueue) {
+      _queue = [];
+      _requestedQueue = [];
+      _cursor.reset(length: 0);
+    } else {
+      _cursor.reset();
+    }
     await _player.stop();
     await _player.seek(Duration.zero);
     _emit(
       currentState.copyWith(
-        currentItem: _queue.firstOrNull,
+        currentItem: clearQueue ? null : _queue.firstOrNull,
+        clearCurrentItem: clearQueue,
         currentAyahIndex: 0,
+        totalAyahs: clearQueue ? 0 : _queue.length,
         currentAyahRepeatCount: 1,
         currentPortionCycle: 1,
         position: Duration.zero,
+        duration: clearQueue ? Duration.zero : null,
         isPlaying: false,
         isBuffering: false,
         isInIntervalDelay: false,
@@ -920,7 +989,9 @@ class HybridAudioPlayerService {
   Future<void> togglePlayPause() => _wantsPlaying ? pause() : play();
   Future<void> skipNext() => seekToAyahIndex(_cursor.index + 1);
   Future<void> skipPrevious() async {
-    if (_player.position.inSeconds > 2) {
+    if (!currentState.isInIntervalDelay &&
+        _player.processingState != ProcessingState.completed &&
+        _player.position.inSeconds > 2) {
       await _player.seek(Duration.zero);
       return;
     }
@@ -954,10 +1025,10 @@ class HybridAudioPlayerService {
         AppConstants.availableReciters.any(
           (r) => r.id == reciterId && r.sourceType == 'everyayah',
         )) {
-      return 'assets/audio/fatiha_${reciterId}_$ayah.mp3';
+      return _bundledClip('assets/audio/fatiha_${reciterId}_$ayah');
     }
     if (reciterId == 'husary_murattal' && surah == 15 && ayah == 9) {
-      return 'assets/audio/husary_15_9.mp3';
+      return _bundledClip('assets/audio/husary_15_9');
     }
     if (!((surah == 2 && ayah >= 1 && ayah <= 5) ||
         (surah == 112 && ayah >= 1 && ayah <= 4))) {
@@ -974,7 +1045,18 @@ class HybridAudioPlayerService {
       'hudhaify_hafs': 'hudhaifi_',
     };
     final prefix = prefixes[reciterId];
-    return prefix == null ? null : 'assets/audio/$prefix${surah}_$ayah.wav';
+    return prefix == null
+        ? null
+        : _bundledClip('assets/audio/$prefix${surah}_$ayah');
+  }
+
+  /// Resolves the on-disk extension of a bundled clip. The project ships some
+  /// clips as `.wav` and newer conversions as `.mp3`; prefer the file that is
+  /// actually present and default to `.mp3` when running from the APK bundle,
+  /// where assets are not visible as files.
+  String _bundledClip(String base) {
+    final wav = '$base.wav';
+    return File(wav).existsSync() ? wav : '$base.mp3';
   }
 
   Future<UriAudioSource> _fullSurahSource(
@@ -989,19 +1071,21 @@ class HybridAudioPlayerService {
       return AudioSource.asset('assets/audio/riwayah_${reader.id}_001.mp3');
     }
     final url = reader.getSurahAudioUrl(surah);
-    final directory = await getApplicationDocumentsDirectory();
-    final file = File(
-      p.join(
-        directory.path,
-        'audio',
-        reader.id,
-        'surah_${surah.toString().padLeft(3, '0')}.mp3',
-      ),
-    );
-    if (await file.exists() && await file.length() > 0) {
-      return AudioSource.file(file.path);
-    }
-    if (_autoDownloadEnabled) _triggerBackgroundDownload(url, file.path);
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final file = File(
+        p.join(
+          directory.path,
+          'audio',
+          reader.id,
+          'surah_${surah.toString().padLeft(3, '0')}.mp3',
+        ),
+      );
+      if (await file.exists() && await file.length() > 0) {
+        return AudioSource.file(file.path);
+      }
+      if (_autoDownloadEnabled) _triggerBackgroundDownload(url, file.path);
+    } catch (_) {}
     return AudioSource.uri(Uri.parse(url));
   }
 

@@ -121,7 +121,8 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
 
   Future<void> play() => _audioService.play();
   Future<void> pause() => _audioService.pause();
-  Future<void> stop() => _audioService.stop();
+  Future<void> stop({bool clearQueue = false}) =>
+      _audioService.stop(clearQueue: clearQueue);
   Future<void> skipNext() => _audioService.skipNext();
   Future<void> skipPrevious() => _audioService.skipPrevious();
   Future<void> seekToAyahIndex(int index) =>

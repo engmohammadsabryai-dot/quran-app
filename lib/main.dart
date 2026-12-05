@@ -41,10 +41,7 @@ void main() async {
     );
   } catch (error) {
     debugPrint('Startup failed: $error');
-    // A build that shipped without assets/mushaf (or with a partial copy) fails
-    // here. Say which piece is missing instead of a blank screen or a crash.
-    final missingAssets =
-        error is FlutterError || error.toString().contains('assets/mushaf');
+    final missingAssets = error.toString().contains('assets/mushaf');
     runApp(
       MaterialApp(
         home: Scaffold(

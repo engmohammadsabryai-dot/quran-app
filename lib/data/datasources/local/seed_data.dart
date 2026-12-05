@@ -61,15 +61,15 @@ class AppSeedData {
     ),
   ];
 
-  // Initial Parental Rewards
+  // Initial Parental Rewards aligned with Kids Juz Amma plan (8 quarters max)
   static final List<ParentalReward> initialRewards = [
     ParentalReward(
       rewardId: 'rew-001',
       userId: 'usr-kid-001',
       title: 'مجموعة تركيب روبوت أو ليغو',
-      description: 'مكافأة إتقان حفظ أول ٨ أرباع متتالية بدون أي تأخير',
-      targetQuarterMilestone: 8,
-      targetStreakMilestone: 7,
+      description: 'مكافأة إتقان حفظ أول ربع مع الالتزام بالتتابع ٣ أيام',
+      targetQuarterMilestone: 1,
+      targetStreakMilestone: 3,
       isUnlocked: false,
       isClaimed: false,
       createdAt: DateTime.now().subtract(const Duration(days: 14)),
@@ -78,9 +78,9 @@ class AppSeedData {
       rewardId: 'rew-002',
       userId: 'usr-kid-001',
       title: 'رحلة عائلية إلى مدينة الملاهي الترفيهية',
-      description: 'عند إتمام حفظ الحزب الثاني كاملاً (١٦ ربعاً)',
-      targetQuarterMilestone: 16,
-      targetStreakMilestone: 14,
+      description: 'عند إتمام حفظ نصف جزء عم (٤ أرباع متقنة) وتتابع ٧ أيام',
+      targetQuarterMilestone: 4,
+      targetStreakMilestone: 7,
       isUnlocked: false,
       isClaimed: false,
       createdAt: DateTime.now().subtract(const Duration(days: 14)),
@@ -89,9 +89,9 @@ class AppSeedData {
       rewardId: 'rew-003',
       userId: 'usr-kid-001',
       title: 'دراجة هوائية رياضية جديدة + حفل تكريم',
-      description: 'مكافأة إتمام حفظ الجزء الأول كاملاً مع الوالدين',
-      targetQuarterMilestone: 24,
-      targetStreakMilestone: 21,
+      description: 'مكافأة إتمام حفظ جزء عم كاملاً (٨ أرباع) مع تتابع ١٤ يوماً',
+      targetQuarterMilestone: 8,
+      targetStreakMilestone: 14,
       isUnlocked: false,
       isClaimed: false,
       createdAt: DateTime.now().subtract(const Duration(days: 14)),

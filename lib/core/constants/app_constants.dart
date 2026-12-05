@@ -80,8 +80,8 @@ class ReciterInfo {
     final ayahPadded = ayah.toString().padLeft(3, '0');
     return [
       'https://everyayah.com/data/$cdnSubfolder/$surahPadded$ayahPadded.mp3',
-      'https://mirrors.quranicaudio.com/everyayah/$cdnSubfolder/$surahPadded$ayahPadded.mp3',
       'https://www.everyayah.com/data/$cdnSubfolder/$surahPadded$ayahPadded.mp3',
+      'https://mirrors.quranicaudio.com/everyayah/$cdnSubfolder/$surahPadded$ayahPadded.mp3',
     ];
   }
 
@@ -94,6 +94,12 @@ class ReciterInfo {
       return '$fallbackUrl$surahPadded.mp3';
     }
     throw StateError('لا يتوفر رابط تلاوة موثق لهذا القارئ. اختر قارئًا آخر.');
+  }
+
+  String? getSurahFallbackUrl(int surah) {
+    if (fallbackUrl == null) return null;
+    final surahPadded = surah.toString().padLeft(3, '0');
+    return '$fallbackUrl$surahPadded.mp3';
   }
 }
 
@@ -273,7 +279,7 @@ class AppConstants {
       nameEnglish: 'Abu Bakr Ash-Shatri',
       riwayahId: 'hafs',
       cdnSubfolder: 'Abu_Bakr_Ash-Shaatree_128kbps',
-      directUrl: 'https://cdn.mp3quran.net/audio/abu-bakr-shatri/r1/',
+      directUrl: 'https://cdn.mp3quran.net/audio/abubakr-shatri/r1/',
       style: 'تلاوة حجازية شجية متقنة',
     ),
     ReciterInfo(
@@ -282,7 +288,7 @@ class AppConstants {
       nameEnglish: 'Abdur-Rahman As-Sudais',
       riwayahId: 'hafs',
       cdnSubfolder: 'Abdurrahmaan_As-Sudais_192kbps',
-      directUrl: 'https://cdn.mp3quran.net/audio/abdul-rahman-sudais/r1/',
+      directUrl: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/',
       style: 'تلاوة الحرم المكي الشريف الخاشعة',
     ),
     ReciterInfo(
