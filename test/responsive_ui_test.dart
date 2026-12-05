@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'dart:ui' as ui;
@@ -307,8 +308,22 @@ void main() {
       final svg = find.byKey(const ValueKey('original-mushaf-page-604'));
       expect(svg, findsOneWidget);
       final rect = tester.getRect(svg);
-      final scale = rect.width / 382.68;
-      await tester.tapAt(rect.topLeft + Offset(280 * scale, 382 * scale));
+      // Tap the middle of a real verse region read from the page geometry, so
+      // the test tracks the generated assets instead of a hard-coded point.
+      final geometry =
+          jsonDecode(File('assets/mushaf/604.json').readAsStringSync())
+              as Map<String, dynamic>;
+      final verse1141 = (geometry['rects'] as List)
+          .cast<List>()
+          .firstWhere((r) => r[0] == 114 && r[1] == 1);
+      final scale = rect.width / (geometry['viewBox'][2] as num).toDouble();
+      final center = Offset(
+        ((verse1141[3] as num).toDouble() + (verse1141[5] as num).toDouble()) /
+            2,
+        ((verse1141[4] as num).toDouble() + (verse1141[6] as num).toDouble()) /
+            2,
+      );
+      await tester.tapAt(rect.topLeft + center * scale);
       await tester.pump();
       expect(tappedSurah, 114);
       expect(tappedAyah, 1);
