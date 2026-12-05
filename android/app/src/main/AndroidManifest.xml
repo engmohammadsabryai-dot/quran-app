@@ -1,5 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.quran.memorization.mushaf">
+    package="com.engmohammadsabry.quran">
 
     <!-- Permissions for Audio Engine, Streaming, Background Service, Notifications & Lockscreen -->
     <uses-permission android:name="android.permission.INTERNET"/>
