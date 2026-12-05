@@ -9,12 +9,22 @@
 الحد الأدنى للاعتماديات المثبتة: Flutter 3.44 وDart 3.12.
 
 ```text
+python3 tool/fetch_mushaf_assets.py   # ينزّل مجلد assets/mushaf (مرة واحدة، أو بعد أي تحديث)
 flutter pub get
 flutter analyze
 flutter test
 flutter run
 flutter build apk --debug
 ```
+
+### أصول المصحف (assets/mushaf)
+
+صور صفحات المصحف (604 صفحة) وملفات إحداثيات الآيات لا تُحفظ في الريبو لأن حجمها
+~332 ميجا. يُولّدها `tool/fetch_mushaf_assets.py` من mp3quran.net:
+`NNN.svg` لكل صفحة، و`NNN.json` فيه `viewBox` ومستطيلات كل آية، و`page-map.json`
+لربط الآية بصفحتها. أي بناء بدون هذا المجلد يفتح على رسالة واضحة تطلب تشغيل
+السكربت. خط الـCI يشغّل السكربت قبل `flutter analyze` ويفشل البناء لو نزلت صفحة
+ناقصة.
 
 ## حفظ البيانات
 
