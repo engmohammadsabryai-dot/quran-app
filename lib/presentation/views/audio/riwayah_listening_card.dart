@@ -28,10 +28,24 @@ class RiwayahListeningCard extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'التلاوة هنا للسورة كاملة بالرواية المختارة. افتح حفص لحفظ نطاق الآيات مع المصحف والتظليل المتزامن.',
-              textAlign: TextAlign.center,
-            ),
+            if (state.notice != null)
+              Text(
+                state.notice!,
+                key: const ValueKey('riwayah-notice'),
+                textAlign: TextAlign.center,
+              )
+            else if (state.totalAyahs > 1)
+              const Text(
+                'التلاوة آية بآية من الآية المختارة، مع تظليل الآية أثناء السماع.',
+                key: ValueKey('riwayah-per-ayah'),
+                textAlign: TextAlign.center,
+              )
+            else
+              const Text(
+                'التلاوة هنا للسورة كاملة بالرواية المختارة. افتح حفص لحفظ نطاق الآيات مع المصحف والتظليل المتزامن.',
+                key: ValueKey('riwayah-whole-surah'),
+                textAlign: TextAlign.center,
+              ),
             const SizedBox(height: 8),
             Center(
               child: ElevatedButton.icon(
