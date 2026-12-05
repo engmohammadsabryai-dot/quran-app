@@ -59,12 +59,14 @@ android {
 
     signingConfigs {
         release {
-            keyAlias keystoreProperties['keyAlias']
-            keyPassword keystoreProperties['keyPassword']
-            storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
-            storePassword keystoreProperties['storePassword']
-            v1SigningEnabled true
-            v2SigningEnabled true
+            if (keystorePropertiesFile.exists()) {
+                keyAlias keystoreProperties['keyAlias']
+                keyPassword keystoreProperties['keyPassword']
+                storeFile keystoreProperties['storeFile'] ? file(keystoreProperties['storeFile']) : null
+                storePassword keystoreProperties['storePassword']
+                v1SigningEnabled true
+                v2SigningEnabled true
+            }
         }
     }
 
@@ -75,6 +77,15 @@ android {
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
+    }
+}
+
+// Release builds need real signing keys (android/key.properties, written by CI
+// from GitHub Secrets). Never fall back to the debug key for release.
+gradle.taskGraph.whenReady { graph ->
+    def wantsRelease = graph.allTasks.any { it.name.toLowerCase().contains('release') && it.project.name == 'app' }
+    if (wantsRelease && !keystorePropertiesFile.exists()) {
+        throw new GradleException('Release signing is not configured: android/key.properties is missing. Add the signing secrets (see README) or build debug.')
     }
 }
 
