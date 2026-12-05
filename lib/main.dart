@@ -77,7 +77,7 @@ void main() async {
       final audioHandler = await AudioService.init(
         builder: () => QuranAudioHandler(hybridAudioService.player),
         config: const AudioServiceConfig(
-          androidNotificationChannelId: 'com.quran.memorization.mushaf.audio',
+          androidNotificationChannelId: 'com.engmohammadsabry.quran.audio',
           androidNotificationChannelName: 'تلاوة القرآن الكريم',
           androidNotificationOngoing: true,
           androidStopForegroundOnPause: true,
