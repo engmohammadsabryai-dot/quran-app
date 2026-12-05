@@ -46,3 +46,6 @@ artifacts/
 # External raw reference datasets
 mushaf/
 *.zip
+
+# generated from mp3quran by tool/fetch_mushaf_assets.py (332 MB)
+assets/mushaf/
