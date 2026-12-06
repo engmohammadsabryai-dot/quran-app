@@ -15,6 +15,11 @@ import 'quran_audio_handler.dart';
 import 'audio_player_port.dart';
 import 'repetition_cursor.dart';
 
+/// How the app plays the Quran. [hifz] repeats a verse range with the echo
+/// delay; [tilawa] reads continuously, verse after verse and surah after
+/// surah, with no repetition settings at all.
+enum PlaybackMode { hifz, tilawa }
+
 class AyahPlaybackItem {
   final int surahNumber;
   final int ayahNumber;
@@ -62,6 +67,9 @@ class PlaybackProgressState {
   /// verse numbering and is therefore played as a whole surah.
   final String? notice;
 
+  /// The listening mode the user picked: memorisation or recitation.
+  final PlaybackMode mode;
+
   int? get highlightedAyah => activeAyah;
 
   const PlaybackProgressState({
@@ -84,6 +92,7 @@ class PlaybackProgressState {
     this.errorMessage,
     this.activeAyah,
     this.notice,
+    this.mode = PlaybackMode.hifz,
   });
 
   PlaybackProgressState copyWith({
@@ -110,6 +119,7 @@ class PlaybackProgressState {
     bool clearActive = false,
     String? notice,
     bool clearNotice = false,
+    PlaybackMode? mode,
   }) {
     return PlaybackProgressState(
       currentItem: clearCurrentItem ? null : (currentItem ?? this.currentItem),
@@ -133,6 +143,7 @@ class PlaybackProgressState {
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
       activeAyah: clearActive ? null : (activeAyah ?? this.activeAyah),
       notice: clearNotice ? null : (notice ?? this.notice),
+      mode: mode ?? this.mode,
     );
   }
 }
@@ -154,6 +165,16 @@ class HybridAudioPlayerService {
     (r) => r.id == 'husary_murattal',
   );
   int _intervalDelaySeconds = 2;
+  PlaybackMode _playbackMode = PlaybackMode.hifz;
+  int _hifzRepeats = 3;
+  int _hifzCycles = 1;
+  int _hifzDelaySeconds = 2;
+  bool _advancingToNextSurah = false;
+
+  /// Builds the queue of the surah after [surahNumber], so continuous
+  /// recitation keeps going past the end of the current surah. The
+  /// presentation layer wires it, because it owns the text and surah table.
+  Future<List<AyahPlaybackItem>> Function(int surahNumber)? tilawaQueueBuilder;
   bool _autoDownloadEnabled = false;
   List<AyahPlaybackItem> _queue = [];
   List<AyahPlaybackItem> _requestedQueue = [];
@@ -294,6 +315,42 @@ class HybridAudioPlayerService {
     }
   }
 
+  PlaybackMode get playbackMode => _playbackMode;
+
+  /// Switches between the memorisation mode and the recitation mode.
+  /// Recitation has no repetition at all; the memorisation values are
+  /// remembered so switching back restores exactly what the user had.
+  void setPlaybackMode(PlaybackMode mode) {
+    if (mode == _playbackMode) return;
+    if (mode == PlaybackMode.tilawa) {
+      _hifzRepeats = _cursor.repeats;
+      _hifzCycles = _cursor.cycles;
+      _hifzDelaySeconds = _intervalDelaySeconds;
+      _cursor.repeats = 1;
+      _cursor.cycles = 1;
+      _intervalDelaySeconds = 0;
+      _delayTimer?.cancel();
+      _remainingDelay = 0;
+    } else {
+      _cursor.repeats = _hifzRepeats;
+      _cursor.cycles = _hifzCycles;
+      _intervalDelaySeconds = _hifzDelaySeconds;
+    }
+    _playbackMode = mode;
+    _cursor.repeat = 1;
+    _cursor.cycle = 1;
+    _emit(
+      currentState.copyWith(
+        mode: mode,
+        targetAyahRepeats: _cursor.repeats,
+        targetPortionCycles: _cursor.cycles,
+        intervalDelaySeconds: _intervalDelaySeconds,
+        isInIntervalDelay: false,
+        intervalSecondsRemaining: 0,
+      ),
+    );
+  }
+
   void setRepetitionSettings({
     int? ayahRepeats,
     int? portionCycles,
@@ -301,10 +358,27 @@ class HybridAudioPlayerService {
     ReciterInfo? reciter,
     bool? autoDownload,
   }) {
-    if (ayahRepeats != null) _cursor.repeats = ayahRepeats.clamp(1, 50);
-    if (portionCycles != null) _cursor.cycles = portionCycles.clamp(1, 30);
+    final tilawa = _playbackMode == PlaybackMode.tilawa;
+    if (ayahRepeats != null) {
+      if (tilawa) {
+        _hifzRepeats = ayahRepeats.clamp(1, 50);
+      } else {
+        _cursor.repeats = ayahRepeats.clamp(1, 50);
+      }
+    }
+    if (portionCycles != null) {
+      if (tilawa) {
+        _hifzCycles = portionCycles.clamp(1, 30);
+      } else {
+        _cursor.cycles = portionCycles.clamp(1, 30);
+      }
+    }
     if (intervalDelay != null) {
-      _intervalDelaySeconds = intervalDelay.clamp(0, 15);
+      if (tilawa) {
+        _hifzDelaySeconds = intervalDelay.clamp(0, 15);
+      } else {
+        _intervalDelaySeconds = intervalDelay.clamp(0, 15);
+      }
     }
     if (autoDownload != null) _autoDownloadEnabled = autoDownload;
     final changed = reciter != null && reciter.id != _currentReciter.id;
@@ -872,6 +946,10 @@ class HybridAudioPlayerService {
   void _onCompleted() {
     final prevIndex = _cursor.index;
     if (!_cursor.advance()) {
+      if (_playbackMode == PlaybackMode.tilawa) {
+        unawaited(_advanceToNextSurah());
+        return;
+      }
       _wantsPlaying = false;
       unawaited(_player.stop());
       _emit(currentState.copyWith(isPlaying: false, isInIntervalDelay: false));
@@ -882,6 +960,49 @@ class HybridAudioPlayerService {
     }
     _remainingDelay = _intervalDelaySeconds;
     _resumeDelay();
+  }
+
+  /// Continuous recitation never stops at the end of a surah: it loads the
+  /// next one and keeps playing. Without a builder, or after An-Nas, it ends
+  /// the way the memorisation mode does.
+  Future<void> _advanceToNextSurah() async {
+    final builder = tilawaQueueBuilder;
+    final lastSurah = _queue.isEmpty ? null : _queue.last.surahNumber;
+    if (builder == null ||
+        lastSurah == null ||
+        lastSurah >= AppConstants.quranSurahs.length ||
+        _advancingToNextSurah) {
+      _wantsPlaying = false;
+      unawaited(_player.stop());
+      _emit(currentState.copyWith(isPlaying: false, isInIntervalDelay: false));
+      return;
+    }
+    _advancingToNextSurah = true;
+    try {
+      final items = await builder(lastSurah + 1);
+      if (_isDisposed || _playbackMode != PlaybackMode.tilawa) return;
+      if (items.isEmpty) {
+        _wantsPlaying = false;
+        unawaited(_player.stop());
+        _emit(currentState.copyWith(isPlaying: false));
+        return;
+      }
+      await loadAyahPortion(items, autoPlay: true);
+    } catch (error) {
+      debugPrint("Tilawa auto-advance stopped: $error");
+      _wantsPlaying = false;
+      unawaited(_player.stop());
+      _emit(
+        currentState.copyWith(
+          isPlaying: false,
+          isBuffering: false,
+          errorMessage:
+              "\u062a\u0639\u0630\u0631 \u0628\u062f\u0621 \u0627\u0644\u0633\u0648\u0631\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629 \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627. \u0627\u062e\u062a\u0631 \u0627\u0644\u0633\u0648\u0631\u0629 \u064a\u062f\u0648\u064a\u064b\u0627 \u0623\u0648 \u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644.",
+        ),
+      );
+    } finally {
+      _advancingToNextSurah = false;
+    }
   }
 
   void _resumeDelay() {
