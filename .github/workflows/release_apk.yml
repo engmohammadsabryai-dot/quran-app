@@ -1,8 +1,6 @@
 name: Build signed release APK
 on:
   workflow_dispatch:
-  push:
-    branches: [fix/audio-assets]
 permissions:
   contents: write
 jobs:
@@ -47,9 +45,9 @@ jobs:
       - name: Publish APK to release
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.1.1-test-20261206
-          name: Test build 1.1.1 for phone testing
-          body: Signed release APK for trying the app on an Android phone before the Play Console upload.
+          tag_name: v1.2.0-test-20261206
+          name: Test build 1.2.0 - memorisation and recitation modes
+          body: "Signed release APK. Adds the recitation mode (continuous playback across surahs) next to the memorisation mode, and shows the Hafs text with a clear note when another riwayah is selected."
           prerelease: true
           files: |
             build/app/outputs/flutter-apk/app-release.apk
