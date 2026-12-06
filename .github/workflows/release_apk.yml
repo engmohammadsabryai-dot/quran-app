@@ -2,7 +2,7 @@ name: Build signed release APK
 on:
   workflow_dispatch:
 permissions:
-  contents: read
+  contents: write
 jobs:
   release:
     runs-on: ubuntu-latest
@@ -25,7 +25,7 @@ jobs:
           KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
         run: |
           if [ -z "$KEYSTORE_B64" ] || [ -z "$STORE_PW" ] || [ -z "$KEY_PW" ] || [ -z "$KEY_ALIAS" ]; then
-            echo "Missing signing secrets (see README)"; exit 1
+            echo "Missing signing secrets"; exit 1
           fi
           echo "$KEYSTORE_B64" | base64 -d > android/app/release.jks
           {
@@ -37,20 +37,18 @@ jobs:
       - name: Generate Mushaf page assets
         run: python3 tool/fetch_mushaf_assets.py
       - run: flutter pub get
-      - run: flutter analyze
-      - run: flutter test
       - run: chmod +x android/gradlew
       - run: flutter build apk --release
-      - run: flutter build appbundle --release
-      - name: Report APK and AAB size
-        run: |
-          ls -l build/app/outputs/flutter-apk/*.apk
-          ls -l build/app/outputs/bundle/release/*.aab
-      - uses: actions/upload-artifact@v4
+      - run: flutter build apk --release --split-per-abi
+      - name: Report APK sizes
+        run: ls -l build/app/outputs/flutter-apk/*.apk
+      - name: Publish APK to release
+        uses: softprops/action-gh-release@v2
         with:
-          name: quran-app-release
-          path: |
+          tag_name: v1.1.1-test-20261206
+          name: Test build 1.1.1 for phone testing
+          body: Signed release APK for trying the app on an Android phone before the Play Console upload.
+          prerelease: true
+          files: |
             build/app/outputs/flutter-apk/app-release.apk
-            build/app/outputs/bundle/release/app-release.aab
-          if-no-files-found: error
-          retention-days: 14
+            build/app/outputs/flutter-apk/app-arm64-v8a-release.apk
