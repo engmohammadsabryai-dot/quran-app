@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:quran_memorization_engine/core/audio/hybrid_audio_player_service.dart';
@@ -26,6 +27,29 @@ class StickyCompletedPort extends FakeAudioPort {
       publishState(playing: false, processing: ProcessingState.completed);
       await settle();
     }
+  }
+}
+
+class _FlakyAudioPort extends FakeAudioPort {
+  final Set<String> failingUris;
+  final Object Function(String uri)? errorBuilder;
+  final List<String> attemptedUris = [];
+
+  _FlakyAudioPort({
+    required this.failingUris,
+    this.errorBuilder,
+  });
+
+  @override
+  Future<void> load(AudioSource source) async {
+    if (source is UriAudioSource) {
+      final uri = source.uri.toString();
+      attemptedUris.add(uri);
+      if (failingUris.contains(uri)) {
+        throw errorBuilder?.call(uri) ?? Exception('Load failed for $uri');
+      }
+    }
+    await super.load(source);
   }
 }
 
@@ -317,6 +341,232 @@ void main() {
       expect(port.playCalls, 4);
 
       await service.dispose();
+    },
+  );
+
+  test(
+    'EveryAyah mirror ordering and fixed shatri/sudais directUrls match expected endpoints',
+    () {
+      final minshawiKids = AppConstants.availableReciters.firstWhere(
+        (r) => r.id == 'minshawi_teacher_kids',
+      );
+      expect(minshawiKids.getAyahAudioMirrors(108, 1), [
+        'https://everyayah.com/data/Minshawy_Teacher_128kbps/108001.mp3',
+        'https://www.everyayah.com/data/Minshawy_Teacher_128kbps/108001.mp3',
+        'https://mirrors.quranicaudio.com/everyayah/Minshawy_Teacher_128kbps/108001.mp3',
+      ]);
+      final shatri = AppConstants.availableReciters.firstWhere(
+        (r) => r.id == 'shatri',
+      );
+      final sudais = AppConstants.availableReciters.firstWhere(
+        (r) => r.id == 'sudais',
+      );
+      expect(
+        shatri.directUrl,
+        'https://cdn.mp3quran.net/audio/abubakr-shatri/r1/',
+      );
+      expect(
+        sudais.directUrl,
+        'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/',
+      );
+    },
+  );
+
+  test(
+    'HybridAudioPlayerService recovers across mirrors and fallbackUrl while halting on StateError',
+    () async {
+      // 1) everyayah.com failure recovers to www.everyayah.com without sourceResolver
+      final mirrorPort = _FlakyAudioPort(
+        failingUris: {
+          'https://everyayah.com/data/Minshawy_Teacher_128kbps/108001.mp3',
+        },
+      );
+      final mirrorService = HybridAudioPlayerService(
+        backend: mirrorPort,
+        configureSession: false,
+      );
+      mirrorService.setRepetitionSettings(
+        reciter: AppConstants.availableReciters.firstWhere(
+          (r) => r.id == 'minshawi_teacher_kids',
+        ),
+      );
+      await mirrorService.loadAyahPortion([
+        const AyahPlaybackItem(
+          surahNumber: 108,
+          ayahNumber: 1,
+          surahArabicName: 'الكوثر',
+        ),
+      ]);
+      await settle();
+      expect(mirrorPort.attemptedUris, [
+        'https://everyayah.com/data/Minshawy_Teacher_128kbps/108001.mp3',
+        'https://www.everyayah.com/data/Minshawy_Teacher_128kbps/108001.mp3',
+      ]);
+      expect(mirrorService.currentState.errorMessage, isNull);
+      expect(mirrorPort.playCalls, 1);
+      await mirrorService.dispose();
+
+      // 2) Surah directUrl failure recovers via getSurahFallbackUrl
+      const fallbackReciter = ReciterInfo(
+        id: 'test_surah_fallback',
+        nameArabic: 'تجريبي',
+        nameEnglish: 'Test',
+        riwayahId: 'warsh',
+        cdnSubfolder: '',
+        sourceType: 'surah',
+        directUrl: 'https://primary.test/',
+        fallbackUrl: 'https://fallback.test/',
+        style: '',
+      );
+      final directPort = _FlakyAudioPort(
+        failingUris: {'https://primary.test/002.mp3'},
+      );
+      final directService = HybridAudioPlayerService(
+        backend: directPort,
+        configureSession: false,
+      );
+      directService.setRepetitionSettings(reciter: fallbackReciter);
+      await directService.loadAyahPortion([
+        const AyahPlaybackItem(
+          surahNumber: 2,
+          ayahNumber: 1,
+          surahArabicName: 'البقرة',
+        ),
+      ]);
+      await settle();
+      expect(directPort.attemptedUris, [
+        'https://primary.test/002.mp3',
+        'https://fallback.test/002.mp3',
+      ]);
+      expect(directService.currentState.errorMessage, isNull);
+      await directService.dispose();
+
+      // 3) StateError aborts fallback retries immediately
+      final fatalPort = _FlakyAudioPort(
+        failingUris: {
+          'https://everyayah.com/data/Minshawy_Teacher_128kbps/108001.mp3',
+        },
+        errorBuilder: (_) => StateError('fatal config error'),
+      );
+      final fatalService = HybridAudioPlayerService(
+        backend: fatalPort,
+        configureSession: false,
+      );
+      fatalService.setRepetitionSettings(
+        reciter: AppConstants.availableReciters.firstWhere(
+          (r) => r.id == 'minshawi_teacher_kids',
+        ),
+      );
+      await fatalService.loadAyahPortion([
+        const AyahPlaybackItem(
+          surahNumber: 108,
+          ayahNumber: 1,
+          surahArabicName: 'الكوثر',
+        ),
+      ]);
+      await settle();
+      expect(fatalPort.attemptedUris, [
+        'https://everyayah.com/data/Minshawy_Teacher_128kbps/108001.mp3',
+      ]);
+      expect(fatalService.currentState.errorMessage, isNotNull);
+      await fatalService.dispose();
+    },
+  );
+
+  testWidgets(
+    'stop(clearQueue: true) resets queue state and skipPrevious exits silent interval delay',
+    (tester) async {
+      final port = FakeAudioPort();
+      final service = HybridAudioPlayerService(
+        backend: port,
+        configureSession: false,
+        sourceResolver: (_, __) async =>
+            AudioSource.uri(Uri.parse('https://example.test/audio')),
+      );
+      service.setRepetitionSettings(intervalDelay: 5);
+      await service.loadAyahPortion(portion());
+      await tester.pump();
+      port.finish();
+      await tester.pump();
+      expect(service.currentState.isInIntervalDelay, isTrue);
+
+      await service.skipPrevious();
+      await tester.pump();
+      expect(service.currentState.isInIntervalDelay, isFalse);
+      expect(service.currentState.currentItem?.ayahNumber, 1);
+      expect(service.currentState.isPlaying, isTrue);
+
+      await service.stop();
+      expect(service.currentState.isPlaying, isFalse);
+      expect(service.currentState.currentItem, isNotNull);
+      expect(service.currentState.totalAyahs, 2);
+
+      await service.stop(clearQueue: true);
+      expect(service.currentState.currentItem, isNull);
+      expect(service.currentState.totalAyahs, 0);
+
+      await tester.runAsync(service.dispose);
+    },
+  );
+
+  test(
+    'Converted MP3 bundled clips exist on disk and load as assets for all 8 reciters',
+    () async {
+      const reciterPrefixes = {
+        'ghamadi': '',
+        'husary_murattal': 'husary_',
+        'minshawi_murattal': 'minshawi_',
+        'minshawi_teacher_kids': 'minshawi_teacher_',
+        'mahmoud_ali_banna': 'banna_',
+        'ali_jaber': 'ali_jaber_',
+        'ayman_sowaid': 'ayman_sowaid_',
+        'hudhaify_hafs': 'hudhaifi_',
+      };
+      for (final entry in reciterPrefixes.entries) {
+        final reciter = AppConstants.availableReciters.firstWhere(
+          (r) => r.id == entry.key,
+        );
+        final port = FakeAudioPort();
+        final service = HybridAudioPlayerService(
+          backend: port,
+          configureSession: false,
+        );
+        service.setRepetitionSettings(reciter: reciter);
+        final items = [
+          for (var a = 1; a <= 5; a++)
+            AyahPlaybackItem(
+              surahNumber: 2,
+              ayahNumber: a,
+              surahArabicName: 'البقرة',
+            ),
+          for (var a = 1; a <= 4; a++)
+            AyahPlaybackItem(
+              surahNumber: 112,
+              ayahNumber: a,
+              surahArabicName: 'الإخلاص',
+            ),
+        ];
+        await service.loadAyahPortion(items);
+        await settle();
+        for (var i = 0; i < items.length; i++) {
+          if (i > 0) {
+            await service.seekToAyahIndex(i);
+            await settle();
+          }
+          final item = items[i];
+          final base =
+              'assets/audio/${entry.value}${item.surahNumber}_${item.ayahNumber}';
+          final expectedPath = ['$base.mp3', '$base.wav'].firstWhere(
+            (path) => File(path).existsSync(),
+            orElse: () => base,
+          );
+          expect(File(expectedPath).existsSync(), isTrue, reason: expectedPath);
+          final loadedUri = (port.lastSource as UriAudioSource).uri;
+          expect(loadedUri.scheme, 'asset', reason: expectedPath);
+          expect(loadedUri.toString(), contains(expectedPath));
+        }
+        await service.dispose();
+      }
     },
   );
 }

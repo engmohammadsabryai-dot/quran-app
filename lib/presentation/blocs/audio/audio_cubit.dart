@@ -15,6 +15,7 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
     _progressSubscription = _audioService.progressStream.listen((state) {
       emit(state);
     });
+    _audioService.tilawaQueueBuilder = _surahQueue;
   }
 
   Future<void> playTask(DailyTask task) async {
@@ -121,7 +122,8 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
 
   Future<void> play() => _audioService.play();
   Future<void> pause() => _audioService.pause();
-  Future<void> stop() => _audioService.stop();
+  Future<void> stop({bool clearQueue = false}) =>
+      _audioService.stop(clearQueue: clearQueue);
   Future<void> skipNext() => _audioService.skipNext();
   Future<void> skipPrevious() => _audioService.skipPrevious();
   Future<void> seekToAyahIndex(int index) =>
@@ -144,6 +146,38 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
     // Selection callbacks may immediately apply a range. They must see the
     // newly selected riwayah rather than the previous asynchronous stream value.
     if (!isClosed) emit(_audioService.currentState);
+  }
+
+  /// Switches between the memorisation mode and the recitation mode.
+  void setPlaybackMode(PlaybackMode mode) {
+    _audioService.setPlaybackMode(mode);
+    if (!isClosed) emit(_audioService.currentState);
+  }
+
+  /// Starts continuous recitation of a whole surah; the engine then keeps
+  /// going into the next surah until the user stops it.
+  Future<void> playSurahContinuously(int surahNumber) async {
+    setPlaybackMode(PlaybackMode.tilawa);
+    await _audioService.loadAyahPortion(await _surahQueue(surahNumber));
+  }
+
+  /// Builds the queue of a whole surah. The audio engine calls it when
+  /// continuous recitation reaches the end of the current surah.
+  Future<List<AyahPlaybackItem>> _surahQueue(int surahNumber) async {
+    final surah = AppConstants.getSurah(surahNumber);
+    return List.generate(
+      surah.totalAyahs,
+      (index) => AyahPlaybackItem(
+        surahNumber: surahNumber,
+        ayahNumber: index + 1,
+        surahArabicName: surah.nameArabic,
+        textArabic: QuranTextData.getAyahText(
+          surahNumber,
+          index + 1,
+          surah.nameArabic,
+        ),
+      ),
+    );
   }
 
   @override

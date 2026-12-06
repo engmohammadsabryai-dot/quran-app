@@ -2,7 +2,11 @@ import 'dart:convert';
 import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:sqlite3/sqlite3.dart';
+import 'package:quran_memorization_engine/core/utils/compensation_calculator.dart';
+import 'package:quran_memorization_engine/core/utils/quran_progress.dart';
 import 'package:quran_memorization_engine/data/datasources/local/database.dart';
+import 'package:quran_memorization_engine/data/datasources/local/seed_data.dart';
+import 'package:quran_memorization_engine/domain/models/daily_task.dart';
 import 'package:quran_memorization_engine/domain/models/user_profile.dart';
 import 'package:quran_memorization_engine/presentation/blocs/kids/kids_garden_cubit.dart';
 
@@ -142,6 +146,74 @@ void main() {
       expect(cubit.answerBubbleQuestion('أي كلمة'), isFalse);
       expect(cubit.state.starsCollected, 5);
       await cubit.close();
+      await db.close();
+    },
+  );
+
+  test(
+    'Seeded child Juz Amma rewards fit within 8 quarters and unlock upon completion',
+    () async {
+      final db = AppDatabase.inMemory();
+      final today = DateTime.now();
+      final base = DateTime(today.year, today.month, today.day);
+      final kidTasks = AppDatabase.buildChildTasks(
+        'usr-kid-001',
+        'plan-kid-001',
+        base.subtract(const Duration(days: 36)),
+      );
+      expect(kidTasks.length, 37);
+
+      // Initially uncompleted -> rewards cannot be claimed yet
+      for (final reward in AppSeedData.initialRewards) {
+        expect(reward.targetQuarterMilestone, lessThanOrEqualTo(8));
+        await expectLater(
+          db.claimReward(reward.rewardId),
+          throwsA(isA<StateError>()),
+        );
+      }
+
+      // Completing all 37 child tasks yields 8 quarters across Juz Amma and >= 37 streak days
+      final completedTasks = kidTasks
+          .map(
+            (t) => DailyTask(
+              taskId: t.taskId,
+              planId: t.planId,
+              userId: t.userId,
+              dayNumber: t.dayNumber,
+              scheduledDate: t.scheduledDate,
+              surahNumber: t.surahNumber,
+              surahArabicName: t.surahArabicName,
+              fromAyah: t.fromAyah,
+              toAyah: t.toAyah,
+              quarterIndex: t.quarterIndex,
+              pageNumber: t.pageNumber,
+              portionTitle: t.portionTitle,
+              isCompleted: true,
+              completedAt: t.scheduledDate,
+            ),
+          )
+          .toList();
+      await db.updateTasksBatch(completedTasks);
+
+      final persistedKidTasks = db.tasks
+          .where((t) => t.userId == 'usr-kid-001')
+          .toList();
+      expect(countMemorizedQuarters(persistedKidTasks), 8);
+      final summary = AnalyticsSummary.calculate(
+        allTasks: persistedKidTasks,
+        isCompleted: (t) => (t as DailyTask).isCompleted,
+        getScheduledDate: (t) => (t as DailyTask).scheduledDate,
+        getQuarterCount: (t) => (t as DailyTask).quarterIndex != null ? 1 : 0,
+        completedQuarterCount: countMemorizedQuarters(persistedKidTasks),
+      );
+      expect(summary.activeStreakDays, greaterThanOrEqualTo(14));
+
+      for (final reward in AppSeedData.initialRewards) {
+        await db.claimReward(reward.rewardId);
+      }
+      final updatedRewards = await db.watchRewardsForUser('usr-kid-001').first;
+      expect(updatedRewards.length, 3);
+      expect(updatedRewards.every((r) => r.isUnlocked && r.isClaimed), isTrue);
       await db.close();
     },
   );

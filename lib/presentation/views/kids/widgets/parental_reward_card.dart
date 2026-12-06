@@ -132,11 +132,15 @@ class ParentalRewardCard extends StatelessWidget {
           const SizedBox(height: 12),
 
           // Milestone Progress Bar
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
+          Wrap(
+            alignment: WrapAlignment.spaceBetween,
+            spacing: 8,
+            runSpacing: 4,
             children: [
               Text(
-                'الهدف: حفظ ${reward.targetQuarterMilestone} أرباع',
+                reward.targetStreakMilestone > 0
+                    ? 'الهدف: حفظ ${reward.targetQuarterMilestone} أرباع · تتابع ${reward.targetStreakMilestone} يوم'
+                    : 'الهدف: حفظ ${reward.targetQuarterMilestone} أرباع',
                 style: const TextStyle(
                   fontFamily: 'Cairo',
                   fontFamilyFallback: ['NotoEmoji'],
@@ -146,7 +150,9 @@ class ParentalRewardCard extends StatelessWidget {
                 ),
               ),
               Text(
-                '$currentQuartersCount / ${reward.targetQuarterMilestone}',
+                reward.targetStreakMilestone > 0
+                    ? '$currentQuartersCount/${reward.targetQuarterMilestone} ربع · $currentStreak/${reward.targetStreakMilestone} يوم'
+                    : '$currentQuartersCount / ${reward.targetQuarterMilestone}',
                 style: const TextStyle(
                   fontFamily: 'Cairo',
                   fontFamilyFallback: ['NotoEmoji'],

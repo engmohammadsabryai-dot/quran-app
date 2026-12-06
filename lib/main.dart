@@ -41,13 +41,21 @@ void main() async {
     );
   } catch (error) {
     debugPrint('Startup failed: $error');
+    final missingAssets = error.toString().contains('assets/mushaf');
     runApp(
-      const MaterialApp(
+      MaterialApp(
         home: Scaffold(
           body: Center(
-            child: Text(
-              'تعذر تحميل البيانات. أعد تشغيل التطبيق وتأكد من توفر مساحة تخزين.',
-              textDirection: TextDirection.rtl,
+            child: Padding(
+              padding: const EdgeInsets.all(24),
+              child: Text(
+                missingAssets
+                    ? 'ملفات المصحف غير مكتملة في هذه النسخة.\n'
+                          'شغّل tool/fetch_mushaf_assets.py قبل البناء ثم أعد تثبيت التطبيق.'
+                    : 'تعذر تحميل البيانات. أعد تشغيل التطبيق وتأكد من توفر مساحة تخزين.',
+                textDirection: TextDirection.rtl,
+                textAlign: TextAlign.center,
+              ),
             ),
           ),
         ),
@@ -69,7 +77,7 @@ void main() async {
       final audioHandler = await AudioService.init(
         builder: () => QuranAudioHandler(hybridAudioService.player),
         config: const AudioServiceConfig(
-          androidNotificationChannelId: 'com.quran.memorization.mushaf.audio',
+          androidNotificationChannelId: 'com.engmohammadsabry.quran.audio',
           androidNotificationChannelName: 'تلاوة القرآن الكريم',
           androidNotificationOngoing: true,
           androidStopForegroundOnPause: true,

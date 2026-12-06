@@ -80,8 +80,8 @@ class ReciterInfo {
     final ayahPadded = ayah.toString().padLeft(3, '0');
     return [
       'https://everyayah.com/data/$cdnSubfolder/$surahPadded$ayahPadded.mp3',
-      'https://mirrors.quranicaudio.com/everyayah/$cdnSubfolder/$surahPadded$ayahPadded.mp3',
       'https://www.everyayah.com/data/$cdnSubfolder/$surahPadded$ayahPadded.mp3',
+      'https://mirrors.quranicaudio.com/everyayah/$cdnSubfolder/$surahPadded$ayahPadded.mp3',
     ];
   }
 
@@ -93,7 +93,13 @@ class ReciterInfo {
     if (fallbackUrl != null) {
       return '$fallbackUrl$surahPadded.mp3';
     }
-    return 'https://cdn.mp3quran.net/audio/saad-ghamdi/r1/$surahPadded.mp3';
+    throw StateError('لا يتوفر رابط تلاوة موثق لهذا القارئ. اختر قارئًا آخر.');
+  }
+
+  String? getSurahFallbackUrl(int surah) {
+    if (fallbackUrl == null) return null;
+    final surahPadded = surah.toString().padLeft(3, '0');
+    return '$fallbackUrl$surahPadded.mp3';
   }
 }
 
@@ -128,36 +134,36 @@ class AppConstants {
     RiwayahInfo(
       id: 'warsh',
       nameArabic: 'ورش عن نافع',
-      nameEnglish: 'warsh',
-      qariAsl: '',
+      nameEnglish: 'Warsh an Nafi',
+      qariAsl: 'نافع بن عبد الرحمن المدني',
       description: 'استماع للسور الكاملة بتسجيل موثق للرواية',
     ),
     RiwayahInfo(
       id: 'qaloon',
       nameArabic: 'قالون عن نافع',
-      nameEnglish: 'qaloon',
-      qariAsl: '',
+      nameEnglish: 'Qaloon an Nafi',
+      qariAsl: 'نافع بن عبد الرحمن المدني',
       description: 'استماع للسور الكاملة بتسجيل موثق للرواية',
     ),
     RiwayahInfo(
       id: 'hamzah',
       nameArabic: 'خلف عن حمزة',
-      nameEnglish: 'hamzah',
-      qariAsl: '',
+      nameEnglish: 'Khalaf an Hamzah',
+      qariAsl: 'حمزة بن حبيب الزيات',
       description: 'استماع للسور الكاملة بتسجيل موثق للرواية',
     ),
     RiwayahInfo(
       id: 'kisai',
       nameArabic: 'الكسائي',
-      nameEnglish: 'kisai',
-      qariAsl: '',
+      nameEnglish: 'Al-Kisai',
+      qariAsl: 'علي بن حمزة الكسائي',
       description: 'استماع للسور الكاملة بتسجيل موثق للرواية',
     ),
     RiwayahInfo(
       id: 'soosi',
       nameArabic: 'السوسي عن أبي عمرو',
-      nameEnglish: 'soosi',
-      qariAsl: '',
+      nameEnglish: 'As-Soosi an Abi Amr',
+      qariAsl: 'أبو عمرو بن العلاء البصري',
       description: 'استماع للسور الكاملة بتسجيل موثق للرواية',
     ),
   ];
@@ -273,7 +279,7 @@ class AppConstants {
       nameEnglish: 'Abu Bakr Ash-Shatri',
       riwayahId: 'hafs',
       cdnSubfolder: 'Abu_Bakr_Ash-Shaatree_128kbps',
-      directUrl: 'https://cdn.mp3quran.net/audio/abu-bakr-shatri/r1/',
+      directUrl: 'https://cdn.mp3quran.net/audio/abubakr-shatri/r1/',
       style: 'تلاوة حجازية شجية متقنة',
     ),
     ReciterInfo(
@@ -282,7 +288,7 @@ class AppConstants {
       nameEnglish: 'Abdur-Rahman As-Sudais',
       riwayahId: 'hafs',
       cdnSubfolder: 'Abdurrahmaan_As-Sudais_192kbps',
-      directUrl: 'https://cdn.mp3quran.net/audio/abdul-rahman-sudais/r1/',
+      directUrl: 'https://cdn.mp3quran.net/audio/abdulrahman-sudais/r1/',
       style: 'تلاوة الحرم المكي الشريف الخاشعة',
     ),
     ReciterInfo(
@@ -328,47 +334,51 @@ class AppConstants {
     ReciterInfo(
       id: 'husary_warsh',
       nameArabic: 'الشيخ محمود خليل الحصري',
-      nameEnglish: 'husary_warsh',
+      nameEnglish: 'Mahmoud Khalil Al-Husary (Warsh)',
       riwayahId: 'warsh',
       cdnSubfolder: '',
       sourceType: 'surah',
+      timingReadId: 120,
       directUrl: 'https://cdn.mp3quran.net/audio/mahmoud-husary/r3/',
       style: 'ورش عن نافع - مرتل',
     ),
     ReciterInfo(
       id: 'kouchi_warsh',
       nameArabic: 'الشيخ العيون الكوشي',
-      nameEnglish: 'El Ayoun El Kouchi',
+      nameEnglish: 'El Ayoun El Kouchi (Warsh)',
       riwayahId: 'warsh',
       cdnSubfolder: '',
       sourceType: 'surah',
+      timingReadId: 16,
       directUrl: 'https://cdn.mp3quran.net/audio/laayoun-kouchi/r1/',
       style: 'ورش عن نافع - قراءة مغربية خاشعة متقنة',
     ),
     ReciterInfo(
       id: 'hudhaifi_qaloon',
       nameArabic: 'الشيخ علي بن عبد الرحمن الحذيفي',
-      nameEnglish: 'hudhaifi_qaloon',
+      nameEnglish: 'Ali Al-Hudhaify (Qaloon)',
       riwayahId: 'qaloon',
       cdnSubfolder: '',
       sourceType: 'surah',
+      timingReadId: 75,
       directUrl: 'https://cdn.mp3quran.net/audio/ali-hudhaifi/r2/',
       style: 'قالون عن نافع - مرتل',
     ),
     ReciterInfo(
       id: 'dokali_qaloon',
       nameArabic: 'الشيخ الدوكالي محمد العالم',
-      nameEnglish: 'Al-Dokali Muhammad Al-Alim',
+      nameEnglish: 'Al-Dokali Muhammad Al-Alim (Qaloon)',
       riwayahId: 'qaloon',
       cdnSubfolder: '',
       sourceType: 'surah',
+      timingReadId: 208,
       directUrl: 'https://cdn.mp3quran.net/audio/dokali-alim/r1/',
       style: 'قالون عن نافع - مرتل هادئ ومتقن',
     ),
     ReciterInfo(
       id: 'soufi_hamzah',
       nameArabic: 'الشيخ عبد الرشيد صوفي',
-      nameEnglish: 'soufi_hamzah',
+      nameEnglish: 'Abdul Rasheed Sufi (Khalaf an Hamzah)',
       riwayahId: 'hamzah',
       cdnSubfolder: '',
       sourceType: 'surah',
@@ -378,7 +388,7 @@ class AppConstants {
     ReciterInfo(
       id: 'saltani_kisai',
       nameArabic: 'الشيخ مفتاح السلطني',
-      nameEnglish: 'saltani_kisai',
+      nameEnglish: 'Muftah Al-Saltani (Al-Duri an Al-Kisai)',
       riwayahId: 'kisai',
       cdnSubfolder: '',
       sourceType: 'surah',
@@ -388,10 +398,11 @@ class AppConstants {
     ReciterInfo(
       id: 'soufi_soosi',
       nameArabic: 'الشيخ عبد الرشيد صوفي',
-      nameEnglish: 'soufi_soosi',
+      nameEnglish: 'Abdul Rasheed Sufi (As-Soosi)',
       riwayahId: 'soosi',
       cdnSubfolder: '',
       sourceType: 'surah',
+      timingReadId: 65,
       directUrl: 'https://cdn.mp3quran.net/audio/abdulrasheed-sufi/r2/',
       style: 'السوسي عن أبي عمرو - مرتل',
     ),

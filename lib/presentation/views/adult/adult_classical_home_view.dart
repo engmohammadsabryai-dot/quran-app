@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/audio/hybrid_audio_player_service.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../data/datasources/local/quran_text_data.dart';
 import '../../../domain/models/daily_task.dart';
@@ -160,6 +161,28 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
                           ),
                         ),
                       ),
+                    Padding(
+                      padding: const EdgeInsets.fromLTRB(16, 12, 16, 0),
+                      child: SegmentedButton<PlaybackMode>(
+                        key: const ValueKey('playback-mode-switch'),
+                        segments: const [
+                          ButtonSegment<PlaybackMode>(
+                            value: PlaybackMode.hifz,
+                            label: Text('وضع الحفظ'),
+                            icon: Icon(Icons.repeat_rounded),
+                          ),
+                          ButtonSegment<PlaybackMode>(
+                            value: PlaybackMode.tilawa,
+                            label: Text('وضع التلاوة'),
+                            icon: Icon(Icons.play_circle_outline),
+                          ),
+                        ],
+                        selected: {audio.mode},
+                        onSelectionChanged: (selection) => context
+                            .read<AudioCubit>()
+                            .setPlaybackMode(selection.first),
+                      ),
+                    ),
                     QuranRangeSelectorWidget(
                       selectedSegments: _displayed,
                       onSegmentsChanged: (parts) =>
@@ -188,9 +211,12 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
                           },
                     ),
                     if (audio.reciter.riwayahId != 'hafs')
-                      RiwayahListeningCard(surahNumber: _surah)
-                    else
-                      MadaniMushafViewWidget(
+                      HafsTextNote(
+                        riwayahName: AppConstants.getRiwayah(
+                          audio.reciter.riwayahId,
+                        ).nameArabic,
+                      ),
+                    MadaniMushafViewWidget(
                         portions: _visible,
                         pageNumber: _page,
                         surahNumber: _surah,
@@ -238,6 +264,8 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
                           }
                         },
                       ),
+                    if (audio.reciter.riwayahId != 'hafs')
+                      RiwayahListeningCard(surahNumber: _surah),
                     if (matches.isNotEmpty)
                       Card(
                         margin: const EdgeInsets.symmetric(
@@ -276,8 +304,14 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
                       surahArabicName: info.nameArabic,
                       fromAyah: _from,
                       toAyah: _to,
-                      onPlayRange: () =>
-                          context.read<AudioCubit>().playSegments(_visible),
+                      onPlayRange: () {
+                        final cubit = context.read<AudioCubit>();
+                        if (audio.mode == PlaybackMode.tilawa) {
+                          cubit.playSurahContinuously(_surah);
+                        } else {
+                          cubit.playSegments(_visible);
+                        }
+                      },
                       onTogglePlayPause: () =>
                           context.read<AudioCubit>().togglePlayPause(),
                       onSkipNext: () => context.read<AudioCubit>().skipNext(),
@@ -371,6 +405,37 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
           ),
         );
       },
+    ),
+  );
+}
+
+/// Shown above the ayah text whenever the chosen reading has no verified text
+/// of its own: the written text stays Hafs, the audio follows the reading.
+class HafsTextNote extends StatelessWidget {
+  final String riwayahName;
+  const HafsTextNote({super.key, required this.riwayahName});
+  @override
+  Widget build(BuildContext context) => Container(
+    key: const ValueKey('hafs-text-note'),
+    margin: const EdgeInsets.fromLTRB(16, 8, 16, 0),
+    padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 12),
+    decoration: BoxDecoration(
+      color: Theme.of(context).colorScheme.secondaryContainer,
+      borderRadius: BorderRadius.circular(12),
+    ),
+    child: Row(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        const Icon(Icons.info_outline, size: 20),
+        const SizedBox(width: 10),
+        Expanded(
+          child: Text(
+            'النص المكتوب هنا لرواية حفص عن عاصم. التلاوة الصوتية '
+            'برواية $riwayahName زي ما اخترتها.',
+            style: const TextStyle(fontSize: 13, height: 1.4),
+          ),
+        ),
+      ],
     ),
   );
 }

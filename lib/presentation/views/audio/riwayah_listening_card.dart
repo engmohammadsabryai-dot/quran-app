@@ -28,14 +28,42 @@ class RiwayahListeningCard extends StatelessWidget {
               textAlign: TextAlign.center,
             ),
             const SizedBox(height: 12),
-            const Text(
-              'التلاوة هنا للسورة كاملة بالرواية المختارة. افتح حفص لحفظ نطاق الآيات مع المصحف والتظليل المتزامن.',
-              textAlign: TextAlign.center,
-            ),
+            if (state.notice != null)
+              Text(
+                state.notice!,
+                key: const ValueKey('riwayah-notice'),
+                textAlign: TextAlign.center,
+              )
+            else if (state.totalAyahs > 1)
+              const Text(
+                'التلاوة آية بآية من الآية المختارة، مع تظليل الآية أثناء السماع.',
+                key: ValueKey('riwayah-per-ayah'),
+                textAlign: TextAlign.center,
+              )
+            else
+              const Text(
+                'التلاوة هنا للسورة كاملة بالرواية المختارة. افتح حفص لحفظ نطاق الآيات مع المصحف والتظليل المتزامن.',
+                key: ValueKey('riwayah-whole-surah'),
+                textAlign: TextAlign.center,
+              ),
             const SizedBox(height: 8),
             Center(
               child: ElevatedButton.icon(
-                onPressed: () => context.read<AudioCubit>().togglePlayPause(),
+                onPressed: () {
+                  final audio = context.read<AudioCubit>();
+                  if (state.currentItem == null ||
+                      state.currentItem!.surahNumber != surahNumber) {
+                    final surah = AppConstants.getSurah(surahNumber);
+                    audio.playAyahRange(
+                      surahNumber: surahNumber,
+                      surahArabicName: surah.nameArabic,
+                      fromAyah: 1,
+                      toAyah: surah.totalAyahs,
+                    );
+                  } else {
+                    audio.togglePlayPause();
+                  }
+                },
                 icon: Icon(
                   state.isPlaying ? Icons.pause_rounded : Icons.play_arrow_rounded,
                 ),

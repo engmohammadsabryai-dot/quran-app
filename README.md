@@ -9,12 +9,22 @@
 الحد الأدنى للاعتماديات المثبتة: Flutter 3.44 وDart 3.12.
 
 ```text
+python3 tool/fetch_mushaf_assets.py   # ينزّل مجلد assets/mushaf (مرة واحدة، أو بعد أي تحديث)
 flutter pub get
 flutter analyze
 flutter test
 flutter run
 flutter build apk --debug
 ```
+
+### أصول المصحف (assets/mushaf)
+
+صور صفحات المصحف (604 صفحة) وملفات إحداثيات الآيات لا تُحفظ في الريبو لأن حجمها
+~332 ميجا. يُولّدها `tool/fetch_mushaf_assets.py` من mp3quran.net:
+`NNN.svg` لكل صفحة، و`NNN.json` فيه `viewBox` ومستطيلات كل آية، و`page-map.json`
+لربط الآية بصفحتها. أي بناء بدون هذا المجلد يفتح على رسالة واضحة تطلب تشغيل
+السكربت. خط الـCI يشغّل السكربت قبل `flutter analyze` ويفشل البناء لو نزلت صفحة
+ناقصة.
 
 ## حفظ البيانات
 
@@ -28,25 +38,21 @@ flutter build apk --debug
 إلى مقاطع عند انتقالهما بين السور. حفظ الآيات والتظليل بمصحف حفص. الروايات
 الأخرى تعمل في وضع استماع السور الكاملة بتسجيلاتها المطابقة؛ الفاتحة محلية
 لكل قراء حفص الـ١٧ وللروايات الخمس الأخرى.
-٦٠٤ صفحات المصحف الأصلية من المصدر المقدم مرفقة محليًا مع التكبير والنقر
-والتظليل؛ فروق ترقيم صفحات المصدر موثقة في assets/mushaf/SOURCES.md.
+تنبيه: مجلد assets/mushaf (٦٠٤ صفحات SVG وpage-map.json) غير موجود حاليًا في
+المستودع، ويلزم إعادته قبل أن يعمل عرض المصحف ويمر flutter analyze وflutter test.
 توقيتات العزاوي مولدة صوتيًا وتصدر JSON وSRT؛ حدودها في REVIEW.md.
 
 ## البناء والتوقيع
 
-CI يشغّل التحليل والاختبارات ويبني APK تجريبيًا. لا ينشر نسخة إنتاج تلقائيًا.
-لتوقيع نسخة إنتاج، ضع قيمك المحلية في `android/key.properties`:
+CI يشغّل التحليل والاختبارات ويبني APK تجريبيًا (debug). النسخة الموقعة تُبنى
+يدويًا من workflow باسم "Build signed release APK" (workflow_dispatch).
 
-```properties
-storeFile=your-release-key.jks
-storePassword=YOUR_LOCAL_SECRET
-keyAlias=YOUR_KEY_ALIAS
-keyPassword=YOUR_LOCAL_SECRET
-```
+مفتاح التوقيع محفوظ في GitHub Secrets فقط: ANDROID_KEYSTORE_BASE64 وANDROID_STORE_PASSWORD
+وANDROID_KEY_PASSWORD وANDROID_KEY_ALIAS. الخطوة تكتب android/key.properties وقت البناء
+فقط. بناء release محليًا يتطلب ملف android/key.properties خاصًا بك، وإلا يفشل البناء
+برسالة واضحة ولا يُستخدم مفتاح debug. لا تضف المفتاح أو الملف إلى Git.
 
-مسار `storeFile` نسبي إلى `android/app`. لا تضف هذا الملف أو المفتاح إلى Git.
-احتفظ بالمفتاح الحالي للتطبيق المنشور حتى تراجع إجراء الاستبدال المناسب.
-لا توجد كلمة مرور افتراضية أو مفتاح إنتاج يُولّد تلقائيًا أثناء البناء.
+أُزيل مفتاح التوقيع القديم لأسباب أمنية ولا يُستخدم.
 
 ## المراجعة والمصادر
 

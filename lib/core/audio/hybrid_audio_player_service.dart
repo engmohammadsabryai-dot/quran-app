@@ -15,6 +15,11 @@ import 'quran_audio_handler.dart';
 import 'audio_player_port.dart';
 import 'repetition_cursor.dart';
 
+/// How the app plays the Quran. [hifz] repeats a verse range with the echo
+/// delay; [tilawa] reads continuously, verse after verse and surah after
+/// surah, with no repetition settings at all.
+enum PlaybackMode { hifz, tilawa }
+
 class AyahPlaybackItem {
   final int surahNumber;
   final int ayahNumber;
@@ -52,13 +57,20 @@ class PlaybackProgressState {
   final ReciterInfo reciter;
   final bool autoDownload;
   final String? errorMessage;
-  int? get highlightedAyah =>
-      isPlaying &&
-          !isBuffering &&
-          !isInIntervalDelay &&
-          currentItem?.isWholeSurah != true
-      ? currentItem?.ayahNumber
-      : null;
+
+  /// The verse whose recitation is the current one. The service sets it when a
+  /// source actually starts, so buffering gaps and silent repeats never clear
+  /// it and the mushaf highlight stops flickering between verses.
+  final int? activeAyah;
+
+  /// A user-facing explanation when the chosen reading cannot follow the Hafs
+  /// verse numbering and is therefore played as a whole surah.
+  final String? notice;
+
+  /// The listening mode the user picked: memorisation or recitation.
+  final PlaybackMode mode;
+
+  int? get highlightedAyah => activeAyah;
 
   const PlaybackProgressState({
     this.currentItem,
@@ -78,10 +90,14 @@ class PlaybackProgressState {
     required this.reciter,
     this.autoDownload = false,
     this.errorMessage,
+    this.activeAyah,
+    this.notice,
+    this.mode = PlaybackMode.hifz,
   });
 
   PlaybackProgressState copyWith({
     AyahPlaybackItem? currentItem,
+    bool clearCurrentItem = false,
     int? currentAyahIndex,
     int? totalAyahs,
     int? currentAyahRepeatCount,
@@ -99,9 +115,14 @@ class PlaybackProgressState {
     bool? autoDownload,
     String? errorMessage,
     bool clearError = false,
+    int? activeAyah,
+    bool clearActive = false,
+    String? notice,
+    bool clearNotice = false,
+    PlaybackMode? mode,
   }) {
     return PlaybackProgressState(
-      currentItem: currentItem ?? this.currentItem,
+      currentItem: clearCurrentItem ? null : (currentItem ?? this.currentItem),
       currentAyahIndex: currentAyahIndex ?? this.currentAyahIndex,
       totalAyahs: totalAyahs ?? this.totalAyahs,
       currentAyahRepeatCount:
@@ -120,21 +141,40 @@ class PlaybackProgressState {
       reciter: reciter ?? this.reciter,
       autoDownload: autoDownload ?? this.autoDownload,
       errorMessage: clearError ? null : (errorMessage ?? this.errorMessage),
+      activeAyah: clearActive ? null : (activeAyah ?? this.activeAyah),
+      notice: clearNotice ? null : (notice ?? this.notice),
+      mode: mode ?? this.mode,
     );
   }
 }
+
+typedef TimingsLoader =
+    Future<List<dynamic>> Function(ReciterInfo reader, int surah);
 
 class HybridAudioPlayerService {
   final AudioPlayerPort _player;
   final NetworkClient _networkClient;
   final Future<AudioSource> Function(ReciterInfo, AyahPlaybackItem)?
   sourceResolver;
+
+  /// Injectable mp3quran verse-timings source (tests use a local fake).
+  final TimingsLoader? timingsLoader;
   final RepetitionCursor _cursor = RepetitionCursor();
   QuranAudioHandler? _audioHandler;
   ReciterInfo _currentReciter = AppConstants.availableReciters.firstWhere(
     (r) => r.id == 'husary_murattal',
   );
   int _intervalDelaySeconds = 2;
+  PlaybackMode _playbackMode = PlaybackMode.hifz;
+  int _hifzRepeats = 3;
+  int _hifzCycles = 1;
+  int _hifzDelaySeconds = 2;
+  bool _advancingToNextSurah = false;
+
+  /// Builds the queue of the surah after [surahNumber], so continuous
+  /// recitation keeps going past the end of the current surah. The
+  /// presentation layer wires it, because it owns the text and surah table.
+  Future<List<AyahPlaybackItem>> Function(int surahNumber)? tilawaQueueBuilder;
   bool _autoDownloadEnabled = false;
   List<AyahPlaybackItem> _queue = [];
   List<AyahPlaybackItem> _requestedQueue = [];
@@ -152,6 +192,8 @@ class HybridAudioPlayerService {
   bool _completionArmed = false;
   bool _preparingSource = false;
   final Map<String, List<dynamic>> _timings = {};
+  final Map<String, bool> _verseMapVerified = {};
+  final Map<String, AudioSource> _prefetched = {};
   Map<String, dynamic>? _azzawiSourceOffsets;
 
   AudioPlayer get player => (_player as JustAudioPort).player;
@@ -164,6 +206,7 @@ class HybridAudioPlayerService {
     AudioPlayerPort? backend,
     NetworkClient? networkClient,
     this.sourceResolver,
+    this.timingsLoader,
     bool configureSession = true,
   }) : _player = backend ?? JustAudioPort(player ?? AudioPlayer()),
        _networkClient = networkClient ?? NetworkClient() {
@@ -272,6 +315,42 @@ class HybridAudioPlayerService {
     }
   }
 
+  PlaybackMode get playbackMode => _playbackMode;
+
+  /// Switches between the memorisation mode and the recitation mode.
+  /// Recitation has no repetition at all; the memorisation values are
+  /// remembered so switching back restores exactly what the user had.
+  void setPlaybackMode(PlaybackMode mode) {
+    if (mode == _playbackMode) return;
+    if (mode == PlaybackMode.tilawa) {
+      _hifzRepeats = _cursor.repeats;
+      _hifzCycles = _cursor.cycles;
+      _hifzDelaySeconds = _intervalDelaySeconds;
+      _cursor.repeats = 1;
+      _cursor.cycles = 1;
+      _intervalDelaySeconds = 0;
+      _delayTimer?.cancel();
+      _remainingDelay = 0;
+    } else {
+      _cursor.repeats = _hifzRepeats;
+      _cursor.cycles = _hifzCycles;
+      _intervalDelaySeconds = _hifzDelaySeconds;
+    }
+    _playbackMode = mode;
+    _cursor.repeat = 1;
+    _cursor.cycle = 1;
+    _emit(
+      currentState.copyWith(
+        mode: mode,
+        targetAyahRepeats: _cursor.repeats,
+        targetPortionCycles: _cursor.cycles,
+        intervalDelaySeconds: _intervalDelaySeconds,
+        isInIntervalDelay: false,
+        intervalSecondsRemaining: 0,
+      ),
+    );
+  }
+
   void setRepetitionSettings({
     int? ayahRepeats,
     int? portionCycles,
@@ -279,10 +358,27 @@ class HybridAudioPlayerService {
     ReciterInfo? reciter,
     bool? autoDownload,
   }) {
-    if (ayahRepeats != null) _cursor.repeats = ayahRepeats.clamp(1, 50);
-    if (portionCycles != null) _cursor.cycles = portionCycles.clamp(1, 30);
+    final tilawa = _playbackMode == PlaybackMode.tilawa;
+    if (ayahRepeats != null) {
+      if (tilawa) {
+        _hifzRepeats = ayahRepeats.clamp(1, 50);
+      } else {
+        _cursor.repeats = ayahRepeats.clamp(1, 50);
+      }
+    }
+    if (portionCycles != null) {
+      if (tilawa) {
+        _hifzCycles = portionCycles.clamp(1, 30);
+      } else {
+        _cursor.cycles = portionCycles.clamp(1, 30);
+      }
+    }
     if (intervalDelay != null) {
-      _intervalDelaySeconds = intervalDelay.clamp(0, 15);
+      if (tilawa) {
+        _hifzDelaySeconds = intervalDelay.clamp(0, 15);
+      } else {
+        _intervalDelaySeconds = intervalDelay.clamp(0, 15);
+      }
     }
     if (autoDownload != null) _autoDownloadEnabled = autoDownload;
     final changed = reciter != null && reciter.id != _currentReciter.id;
@@ -328,10 +424,14 @@ class HybridAudioPlayerService {
     );
     if (changed) {
       _loadedKey = null;
+      _prefetched.clear();
       if (_wantsPlaying) {
         unawaited(_playCurrent());
       } else {
         unawaited(_player.stop());
+      }
+      if (_currentReciter.riwayahId != 'hafs') {
+        unawaited(_revalidateForReciter());
       }
     }
   }
@@ -351,6 +451,9 @@ class HybridAudioPlayerService {
     await _player.stop();
     if (_isDisposed || token != _generation) return;
     _requestedQueue = List.unmodifiable(items);
+    _prefetched.clear();
+    await _verifyVerseNumbering(items, _currentReciter);
+    if (_isDisposed || token != _generation) return;
     _queue = _playbackItems(items);
     final requested = items[startIndex.clamp(0, items.length - 1)];
     final initial = _queue.indexWhere(
@@ -373,6 +476,9 @@ class HybridAudioPlayerService {
         intervalSecondsRemaining: 0,
         isPlaying: false,
         clearError: true,
+        clearActive: true,
+        notice: _noticeForQueue(),
+        clearNotice: _noticeForQueue() == null,
       ),
     );
     if (autoPlay) await _playCurrent();
@@ -394,19 +500,197 @@ class HybridAudioPlayerService {
     if (_currentReciter.riwayahId == 'hafs') {
       return List.unmodifiable(requested);
     }
-    final surahs = <int, AyahPlaybackItem>{};
+    // Non-Hafs readings only follow the app's verse numbering in the surahs
+    // whose timings were verified against it. Everywhere else the surah is
+    // played whole instead of highlighting the wrong verse.
+    final result = <AyahPlaybackItem>[];
+    final wholeSurahs = <int>{};
     for (final item in requested) {
-      surahs.putIfAbsent(
-        item.surahNumber,
-        () => AyahPlaybackItem(
-          surahNumber: item.surahNumber,
-          ayahNumber: 0,
-          surahArabicName: item.surahArabicName,
-          isWholeSurah: true,
-        ),
-      );
+      final verified =
+          _verseMapVerified['${_currentReciter.id}:${item.surahNumber}'] ??
+          false;
+      if (verified && !item.isWholeSurah) {
+        result.add(item);
+      } else if (wholeSurahs.add(item.surahNumber)) {
+        result.add(
+          AyahPlaybackItem(
+            surahNumber: item.surahNumber,
+            ayahNumber: 0,
+            surahArabicName: item.surahArabicName,
+            isWholeSurah: true,
+          ),
+        );
+      }
     }
-    return surahs.values.toList(growable: false);
+    return List.unmodifiable(result);
+  }
+
+  /// True when the reading's verse timings line up exactly with the Hafs
+  /// numbering the app's text and mushaf use, so per-ayah clipping is exact.
+  Future<bool> _verseNumberingMatches(int surah, ReciterInfo reader) async {
+    final key = '${reader.id}:$surah';
+    final cached = _verseMapVerified[key];
+    if (cached != null) return cached;
+    if (reader.timingReadId == null) return _verseMapVerified[key] = false;
+    try {
+      final rows = await _timingsFor(surah, reader);
+      final expected = AppConstants.getSurah(surah).totalAyahs;
+      var ok = rows.length == expected;
+      final byAyah = <int, dynamic>{};
+      if (ok) {
+        for (final raw in rows) {
+          if (raw is! Map) {
+            ok = false;
+            break;
+          }
+          final ayah = raw['ayah'];
+          final start = (raw['start_time'] as num?)?.toDouble();
+          final end = (raw['end_time'] as num?)?.toDouble();
+          if (ayah is! int ||
+              ayah < 1 ||
+              ayah > expected ||
+              byAyah.containsKey(ayah) ||
+              start == null ||
+              end == null ||
+              end <= start) {
+            ok = false;
+            break;
+          }
+          byAyah[ayah] = raw;
+        }
+      }
+      if (ok) {
+        var previousEnd = -1.0;
+        for (var ayah = 1; ayah <= expected; ayah++) {
+          final row = byAyah[ayah]! as Map;
+          final start = (row['start_time'] as num).toDouble();
+          if (start < previousEnd - 500) {
+            ok = false;
+            break;
+          }
+          previousEnd = (row['end_time'] as num).toDouble();
+        }
+      }
+      return _verseMapVerified[key] = ok;
+    } catch (e) {
+      debugPrint('Verse numbering check failed (${reader.id} $surah): $e');
+      return _verseMapVerified[key] = false;
+    }
+  }
+
+  Future<void> _verifyVerseNumbering(
+    List<AyahPlaybackItem> items,
+    ReciterInfo reader,
+  ) async {
+    if (reader.riwayahId == 'hafs') return;
+    final surahs = <int>{for (final item in items) item.surahNumber};
+    for (final surah in surahs) {
+      await _verseNumberingMatches(surah, reader);
+      if (_isDisposed || reader.id != _currentReciter.id) return;
+    }
+  }
+
+  String? _noticeForQueue() {
+    if (_currentReciter.riwayahId == 'hafs') return null;
+    if (_queue.every((item) => !item.isWholeSurah)) return null;
+    final riwayah = AppConstants.getRiwayah(_currentReciter.riwayahId);
+    if (_currentReciter.timingReadId == null) {
+      return 'رواية ${riwayah.nameArabic}: لا يتوفر مصدر توقيتات موثق لهذا القارئ، '
+          'فتُسمع السورة كاملة بدون تظليل آية.';
+    }
+    return 'رواية ${riwayah.nameArabic}: ترقيم الآيات في هذه السورة يختلف عن ترقيم '
+        'المصحف، فتُسمع السورة كاملة بدون تظليل آية.';
+  }
+
+  /// Rebuilds the queue once the reading's verse numbering has been checked.
+  Future<void> _revalidateForReciter() async {
+    if (_isDisposed || _requestedQueue.isEmpty) return;
+    final reader = _currentReciter;
+    if (reader.riwayahId == 'hafs') return;
+    final token = ++_generation;
+    await _verifyVerseNumbering(_requestedQueue, reader);
+    if (_isDisposed || token != _generation) return;
+    if (reader.id != _currentReciter.id) return;
+    final previous = currentState.currentItem;
+    final queue = _playbackItems(_requestedQueue);
+    final unchanged =
+        queue.length == _queue.length &&
+        List.generate(
+          queue.length,
+          (i) => queue[i].id == _queue[i].id,
+        ).every((v) => v);
+    if (unchanged) return;
+    _queue = queue;
+    _loadedKey = null;
+    _prefetched.clear();
+    final initial = _queue.indexWhere(
+      (a) => a.surahNumber == previous?.surahNumber,
+    );
+    _cursor.reset(
+      length: _queue.length,
+      startIndex: initial < 0 ? 0 : initial,
+    );
+    final notice = _noticeForQueue();
+    _emit(
+      currentState.copyWith(
+        currentItem: _queue[_cursor.index],
+        currentAyahIndex: _cursor.index,
+        totalAyahs: _queue.length,
+        currentAyahRepeatCount: _cursor.repeat,
+        currentPortionCycle: _cursor.cycle,
+        notice: notice,
+        clearNotice: notice == null,
+        clearActive: true,
+      ),
+    );
+    if (_wantsPlaying) await _playCurrent();
+  }
+
+  /// Resolves the next verse's source while the current one plays, so the next
+  /// verse starts without a fresh round trip (and without a silent gap).
+  void _prefetchNext() {
+    if (_isDisposed) return;
+    final nextIndex = _cursor.index + 1;
+    if (nextIndex < 0 || nextIndex >= _queue.length) return;
+    final item = _queue[nextIndex];
+    if (item.isWholeSurah) return;
+    final reader = _currentReciter;
+    final key = '${reader.id}:${item.id}';
+    if (_prefetched.containsKey(key)) return;
+    unawaited(() async {
+      try {
+        final source = await _source(item, reader);
+        if (_isDisposed || reader.id != _currentReciter.id) return;
+        _prefetched[key] = source;
+      } catch (e) {
+        debugPrint('Prefetch skipped for $key: $e');
+      }
+    }());
+  }
+
+  Future<List<dynamic>> _timingsFor(int surah, ReciterInfo reader) async {
+    final key = '${reader.id}:$surah';
+    final cached = _timings[key];
+    if (cached != null) return cached;
+    List<dynamic> rows;
+    if (timingsLoader != null) {
+      rows = await timingsLoader!(reader, surah);
+    } else if (reader.timingReadId == 258 && surah == 1) {
+      rows =
+          jsonDecode(
+                await rootBundle.loadString(
+                  'assets/data/soufi-fatiha-timing.json',
+                ),
+              )
+              as List;
+    } else {
+      final response = await _networkClient.dio.get<List<dynamic>>(
+        'https://www.mp3quran.net/api/v3/ayat_timing',
+        queryParameters: {'surah': surah, 'read': reader.timingReadId},
+      );
+      rows = response.data ?? [];
+    }
+    return _timings[key] = rows;
   }
 
   Future<AudioSource> _source(AyahPlaybackItem item, ReciterInfo reader) async {
@@ -467,29 +751,7 @@ class HybridAudioPlayerService {
       );
     }
     if (reader.timingReadId != null) {
-      final key = '${reader.id}:${item.surahNumber}';
-      var timings = _timings[key];
-      if (timings == null) {
-        if (reader.timingReadId == 258 && item.surahNumber == 1) {
-          timings =
-              jsonDecode(
-                    await rootBundle.loadString(
-                      'assets/data/soufi-fatiha-timing.json',
-                    ),
-                  )
-                  as List;
-        } else {
-          final response = await _networkClient.dio.get<List<dynamic>>(
-            'https://www.mp3quran.net/api/v3/ayat_timing',
-            queryParameters: {
-              'surah': item.surahNumber,
-              'read': reader.timingReadId,
-            },
-          );
-          timings = response.data ?? [];
-        }
-        _timings[key] = timings;
-      }
+      final timings = await _timingsFor(item.surahNumber, reader);
       final rows = timings.where((r) => r['ayah'] == item.ayahNumber);
       if (rows.isEmpty) {
         throw StateError('لا يتوفر توقيت موثق لهذه الآية عند القارئ المختار.');
@@ -499,17 +761,6 @@ class HybridAudioPlayerService {
         child: await _fullSurahSource(item.surahNumber, reciter: reader),
         start: Duration(milliseconds: (row['start_time'] as num).round()),
         end: Duration(milliseconds: (row['end_time'] as num).round()),
-      );
-    }
-    if (reader.sourceType == 'bundled') {
-      if (!((item.surahNumber == 2 && item.ayahNumber <= 5) ||
-          item.surahNumber == 112)) {
-        throw StateError(
-          'المتاح محليًا لهذا القارئ: البقرة ١–٥ والإخلاص. اختر قارئًا آخر لبقية الآيات.',
-        );
-      }
-      return AudioSource.asset(
-        'assets/audio/azzawi_${item.surahNumber}_${item.ayahNumber}.wav',
       );
     }
     return _resolveAudioSource(
@@ -562,7 +813,12 @@ class HybridAudioPlayerService {
         if (_isDisposed || token != _generation) return;
         _preparingSource = false;
         _emit(
-          currentState.copyWith(isBuffering: false, position: Duration.zero),
+          currentState.copyWith(
+            isBuffering: false,
+            position: Duration.zero,
+            activeAyah: item.isWholeSurah ? null : item.ayahNumber,
+            clearActive: item.isWholeSurah,
+          ),
         );
         unawaited(
           _player.play().catchError((Object e) {
@@ -574,13 +830,20 @@ class HybridAudioPlayerService {
 
       await _player.stop();
       if (_isDisposed || token != _generation) return;
-      final source = await _source(item, reader);
+      final source = _prefetched.remove(key) ?? await _source(item, reader);
       if (_isDisposed || token != _generation) return;
-      await _player.load(source);
+      await _loadWithFallback(source, item, reader, token);
       if (_isDisposed || token != _generation) return;
       _loadedKey = key;
       _preparingSource = false;
-      _emit(currentState.copyWith(isBuffering: false));
+      _emit(
+        currentState.copyWith(
+          isBuffering: false,
+          activeAyah: item.isWholeSurah ? null : item.ayahNumber,
+          clearActive: item.isWholeSurah,
+        ),
+      );
+      _prefetchNext();
       unawaited(
         _player.play().catchError((Object e) {
           if (token == _generation) _fail(e);
@@ -589,6 +852,76 @@ class HybridAudioPlayerService {
     } catch (e) {
       if (token == _generation) _fail(e);
     }
+  }
+
+  Future<void> _loadWithFallback(
+    AudioSource primary,
+    AyahPlaybackItem item,
+    ReciterInfo reader,
+    int token,
+  ) async {
+    try {
+      await _player.load(primary);
+      return;
+    } catch (primaryError) {
+      if (sourceResolver != null ||
+          primaryError is StateError ||
+          _isDisposed ||
+          token != _generation) {
+        rethrow;
+      }
+      final fallbacks = _fallbackSources(primary, item, reader);
+      if (fallbacks.isEmpty) rethrow;
+      Object lastError = primaryError;
+      for (final fallback in fallbacks) {
+        if (_isDisposed || token != _generation) return;
+        try {
+          await _player.load(fallback);
+          return;
+        } catch (e) {
+          lastError = e;
+        }
+      }
+      throw lastError;
+    }
+  }
+
+  List<AudioSource> _fallbackSources(
+    AudioSource primary,
+    AyahPlaybackItem item,
+    ReciterInfo reader,
+  ) {
+    final uri = primary is ClippingAudioSource
+        ? primary.child.uri
+        : (primary is UriAudioSource ? primary.uri : null);
+    if (uri == null || uri.scheme != 'https') return const [];
+    final candidates = <String>[];
+    if (item.isWholeSurah ||
+        reader.sourceType == 'surah' ||
+        reader.sourceType == 'azzawi-timed' ||
+        reader.timingReadId != null) {
+      final fb = reader.getSurahFallbackUrl(item.surahNumber);
+      if (fb != null && fb != uri.toString()) candidates.add(fb);
+    } else if (reader.sourceType == 'everyayah' &&
+        reader.cdnSubfolder.isNotEmpty) {
+      for (final mirror in reader.getAyahAudioMirrors(
+        item.surahNumber,
+        item.ayahNumber,
+      )) {
+        if (mirror != uri.toString()) candidates.add(mirror);
+      }
+    }
+    return candidates.map((url) {
+      final uriSource = AudioSource.uri(Uri.parse(url));
+      if (primary is ClippingAudioSource) {
+        return ClippingAudioSource(
+          child: uriSource,
+          start: primary.start,
+          end: primary.end,
+        );
+      }
+      return uriSource;
+    }).toList();
   }
 
   void _fail(Object error) {
@@ -602,6 +935,7 @@ class HybridAudioPlayerService {
       currentState.copyWith(
         isPlaying: false,
         isBuffering: false,
+        clearActive: true,
         errorMessage: error is StateError
             ? error.message
             : 'تعذر تشغيل التلاوة. تحقق من الاتصال أو اختر قارئًا آخر ثم أعد المحاولة.',
@@ -612,6 +946,10 @@ class HybridAudioPlayerService {
   void _onCompleted() {
     final prevIndex = _cursor.index;
     if (!_cursor.advance()) {
+      if (_playbackMode == PlaybackMode.tilawa) {
+        unawaited(_advanceToNextSurah());
+        return;
+      }
       _wantsPlaying = false;
       unawaited(_player.stop());
       _emit(currentState.copyWith(isPlaying: false, isInIntervalDelay: false));
@@ -622,6 +960,49 @@ class HybridAudioPlayerService {
     }
     _remainingDelay = _intervalDelaySeconds;
     _resumeDelay();
+  }
+
+  /// Continuous recitation never stops at the end of a surah: it loads the
+  /// next one and keeps playing. Without a builder, or after An-Nas, it ends
+  /// the way the memorisation mode does.
+  Future<void> _advanceToNextSurah() async {
+    final builder = tilawaQueueBuilder;
+    final lastSurah = _queue.isEmpty ? null : _queue.last.surahNumber;
+    if (builder == null ||
+        lastSurah == null ||
+        lastSurah >= AppConstants.quranSurahs.length ||
+        _advancingToNextSurah) {
+      _wantsPlaying = false;
+      unawaited(_player.stop());
+      _emit(currentState.copyWith(isPlaying: false, isInIntervalDelay: false));
+      return;
+    }
+    _advancingToNextSurah = true;
+    try {
+      final items = await builder(lastSurah + 1);
+      if (_isDisposed || _playbackMode != PlaybackMode.tilawa) return;
+      if (items.isEmpty) {
+        _wantsPlaying = false;
+        unawaited(_player.stop());
+        _emit(currentState.copyWith(isPlaying: false));
+        return;
+      }
+      await loadAyahPortion(items, autoPlay: true);
+    } catch (error) {
+      debugPrint("Tilawa auto-advance stopped: $error");
+      _wantsPlaying = false;
+      unawaited(_player.stop());
+      _emit(
+        currentState.copyWith(
+          isPlaying: false,
+          isBuffering: false,
+          errorMessage:
+              "\u062a\u0639\u0630\u0631 \u0628\u062f\u0621 \u0627\u0644\u0633\u0648\u0631\u0629 \u0627\u0644\u062a\u0627\u0644\u064a\u0629 \u062a\u0644\u0642\u0627\u0626\u064a\u064b\u0627. \u0627\u062e\u062a\u0631 \u0627\u0644\u0633\u0648\u0631\u0629 \u064a\u062f\u0648\u064a\u064b\u0627 \u0623\u0648 \u062a\u062d\u0642\u0642 \u0645\u0646 \u0627\u0644\u0627\u062a\u0635\u0627\u0644.",
+        ),
+      );
+    } finally {
+      _advancingToNextSurah = false;
+    }
   }
 
   void _resumeDelay() {
@@ -658,7 +1039,15 @@ class HybridAudioPlayerService {
     }
     if (_loadedKey == _currentKey &&
         _player.processingState == ProcessingState.ready) {
-      _emit(currentState.copyWith(isPlaying: true, clearError: true));
+      final item = _queue[_cursor.index];
+      _emit(
+        currentState.copyWith(
+          isPlaying: true,
+          clearError: true,
+          activeAyah: item.isWholeSurah ? null : item.ayahNumber,
+          clearActive: item.isWholeSurah,
+        ),
+      );
       unawaited(_player.play().catchError((Object e) => _fail(e)));
     } else {
       await _playCurrent();
@@ -672,10 +1061,16 @@ class HybridAudioPlayerService {
     _generation++;
     _delayTimer?.cancel();
     await _player.pause();
-    _emit(currentState.copyWith(isPlaying: false, isBuffering: false));
+    _emit(
+      currentState.copyWith(
+        isPlaying: false,
+        isBuffering: false,
+        clearActive: true,
+      ),
+    );
   }
 
-  Future<void> stop() async {
+  Future<void> stop({bool clearQueue = false}) async {
     _completionArmed = false;
     _preparingSource = false;
     _generation++;
@@ -683,21 +1078,31 @@ class HybridAudioPlayerService {
     _delayTimer?.cancel();
     _remainingDelay = 0;
     _loadedKey = null;
-    _cursor.reset();
+    if (clearQueue) {
+      _queue = [];
+      _requestedQueue = [];
+      _cursor.reset(length: 0);
+    } else {
+      _cursor.reset();
+    }
     await _player.stop();
     await _player.seek(Duration.zero);
     _emit(
       currentState.copyWith(
-        currentItem: _queue.firstOrNull,
+        currentItem: clearQueue ? null : _queue.firstOrNull,
+        clearCurrentItem: clearQueue,
         currentAyahIndex: 0,
+        totalAyahs: clearQueue ? 0 : _queue.length,
         currentAyahRepeatCount: 1,
         currentPortionCycle: 1,
         position: Duration.zero,
+        duration: clearQueue ? Duration.zero : null,
         isPlaying: false,
         isBuffering: false,
         isInIntervalDelay: false,
         intervalSecondsRemaining: 0,
         clearError: true,
+        clearActive: true,
       ),
     );
   }
@@ -705,7 +1110,9 @@ class HybridAudioPlayerService {
   Future<void> togglePlayPause() => _wantsPlaying ? pause() : play();
   Future<void> skipNext() => seekToAyahIndex(_cursor.index + 1);
   Future<void> skipPrevious() async {
-    if (_player.position.inSeconds > 2) {
+    if (!currentState.isInIntervalDelay &&
+        _player.processingState != ProcessingState.completed &&
+        _player.position.inSeconds > 2) {
       await _player.seek(Duration.zero);
       return;
     }
@@ -739,10 +1146,10 @@ class HybridAudioPlayerService {
         AppConstants.availableReciters.any(
           (r) => r.id == reciterId && r.sourceType == 'everyayah',
         )) {
-      return 'assets/audio/fatiha_${reciterId}_$ayah.mp3';
+      return _bundledClip('assets/audio/fatiha_${reciterId}_$ayah');
     }
     if (reciterId == 'husary_murattal' && surah == 15 && ayah == 9) {
-      return 'assets/audio/husary_15_9.mp3';
+      return _bundledClip('assets/audio/husary_15_9');
     }
     if (!((surah == 2 && ayah >= 1 && ayah <= 5) ||
         (surah == 112 && ayah >= 1 && ayah <= 4))) {
@@ -759,7 +1166,18 @@ class HybridAudioPlayerService {
       'hudhaify_hafs': 'hudhaifi_',
     };
     final prefix = prefixes[reciterId];
-    return prefix == null ? null : 'assets/audio/$prefix${surah}_$ayah.wav';
+    return prefix == null
+        ? null
+        : _bundledClip('assets/audio/$prefix${surah}_$ayah');
+  }
+
+  /// Resolves the on-disk extension of a bundled clip. The project ships some
+  /// clips as `.wav` and newer conversions as `.mp3`; prefer the file that is
+  /// actually present and default to `.mp3` when running from the APK bundle,
+  /// where assets are not visible as files.
+  String _bundledClip(String base) {
+    final wav = '$base.wav';
+    return File(wav).existsSync() ? wav : '$base.mp3';
   }
 
   Future<UriAudioSource> _fullSurahSource(
@@ -774,19 +1192,21 @@ class HybridAudioPlayerService {
       return AudioSource.asset('assets/audio/riwayah_${reader.id}_001.mp3');
     }
     final url = reader.getSurahAudioUrl(surah);
-    final directory = await getApplicationDocumentsDirectory();
-    final file = File(
-      p.join(
-        directory.path,
-        'audio',
-        reader.id,
-        'surah_${surah.toString().padLeft(3, '0')}.mp3',
-      ),
-    );
-    if (await file.exists() && await file.length() > 0) {
-      return AudioSource.file(file.path);
-    }
-    if (_autoDownloadEnabled) _triggerBackgroundDownload(url, file.path);
+    try {
+      final directory = await getApplicationDocumentsDirectory();
+      final file = File(
+        p.join(
+          directory.path,
+          'audio',
+          reader.id,
+          'surah_${surah.toString().padLeft(3, '0')}.mp3',
+        ),
+      );
+      if (await file.exists() && await file.length() > 0) {
+        return AudioSource.file(file.path);
+      }
+      if (_autoDownloadEnabled) _triggerBackgroundDownload(url, file.path);
+    } catch (_) {}
     return AudioSource.uri(Uri.parse(url));
   }
 

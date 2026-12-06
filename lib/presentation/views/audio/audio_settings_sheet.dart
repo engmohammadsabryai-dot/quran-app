@@ -45,7 +45,7 @@ class AudioSettingsSheet extends StatelessWidget {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text(
-              'إعدادات التلاوة · ${AppConstants.getRiwayah(state.reciter.riwayahId).nameArabic}',
+              'إعدادات ${state.mode == PlaybackMode.tilawa ? 'التلاوة' : 'الحفظ'} · ${AppConstants.getRiwayah(state.reciter.riwayahId).nameArabic}',
               style: const TextStyle(fontSize: 18, fontWeight: FontWeight.bold),
             ),
             const SizedBox(height: 16),
@@ -99,29 +99,38 @@ class AudioSettingsSheet extends StatelessWidget {
               },
             ),
             const SizedBox(height: 20),
-            setting(
-              state.reciter.riwayahId == 'hafs'
-                  ? 'تكرار الآية'
-                  : 'تكرار السورة',
-              state.targetAyahRepeats,
-              1,
-              50,
-              (v) => audio.setRepetitionSettings(ayahRepeats: v),
-            ),
-            setting(
-              'تكرار المقطع',
-              state.targetPortionCycles,
-              1,
-              30,
-              (v) => audio.setRepetitionSettings(portionCycles: v),
-            ),
-            setting(
-              'الفاصل بالثواني',
-              state.intervalDelaySeconds,
-              0,
-              15,
-              (v) => audio.setRepetitionSettings(intervalDelay: v),
-            ),
+            if (state.mode == PlaybackMode.hifz) ...[
+              setting(
+                state.reciter.riwayahId == 'hafs'
+                    ? 'تكرار الآية'
+                    : 'تكرار السورة',
+                state.targetAyahRepeats,
+                1,
+                50,
+                (v) => audio.setRepetitionSettings(ayahRepeats: v),
+              ),
+              setting(
+                'تكرار المقطع',
+                state.targetPortionCycles,
+                1,
+                30,
+                (v) => audio.setRepetitionSettings(portionCycles: v),
+              ),
+              setting(
+                'الفاصل بالثواني',
+                state.intervalDelaySeconds,
+                0,
+                15,
+                (v) => audio.setRepetitionSettings(intervalDelay: v),
+              ),
+            ] else
+              const Padding(
+                padding: EdgeInsets.only(bottom: 12),
+                child: Text(
+                  'وضع التلاوة يقرأ السورة كاملة ثم ينتقل للتالية تلقائيًا. '
+                  'إعدادات التكرار والترديد تظهر في وضع الحفظ.',
+                ),
+              ),
             SwitchListTile.adaptive(
               contentPadding: EdgeInsets.zero,
               title: const Text('حفظ التلاوات التي أستمع إليها'),

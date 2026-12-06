@@ -1,4 +1,4 @@
-package com.quran.memorization.mushaf
+package com.engmohammadsabry.quran
 
 import com.ryanheise.audioservice.AudioServiceActivity
 

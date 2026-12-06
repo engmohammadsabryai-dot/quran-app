@@ -1,4 +1,5 @@
 import 'dart:async';
+import 'package:flutter/foundation.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../../core/audio/hybrid_audio_player_service.dart';
@@ -64,7 +65,8 @@ class _QuranRangeSelectorWidgetState extends State<QuranRangeSelectorWidget> {
         oldWidget.fromAyah != widget.fromAyah ||
         oldWidget.toAyah != widget.toAyah ||
         oldWidget.selectedPage != widget.selectedPage ||
-        oldWidget.memorizationSystem != widget.memorizationSystem) {
+        oldWidget.memorizationSystem != widget.memorizationSystem ||
+        !listEquals(oldWidget.selectedSegments, widget.selectedSegments)) {
       _sync();
     }
   }
@@ -137,10 +139,12 @@ class _QuranRangeSelectorWidgetState extends State<QuranRangeSelectorWidget> {
         _allSegments = true;
         _system = 'page';
         _page = QuranTextData.getAyahInfo(_surah, _from).pageNumber;
+        final pageSegs = QuranTextData.getPageSegments(_page);
         _take(
-          QuranTextData.getPageSegments(
-            _page,
-          ).firstWhere((p) => p.surahNumber == _surah),
+          pageSegs.firstWhere(
+            (p) => p.surahNumber == _surah,
+            orElse: () => pageSegs.first,
+          ),
         );
       } else {
         _allSegments = false;
@@ -357,15 +361,12 @@ class _QuranRangeSelectorWidgetState extends State<QuranRangeSelectorWidget> {
                 },
               ),
             ),
-            if (audio.reciter.sourceType == 'bundled' ||
-                (audio.reciter.sourceType == 'azzawi-timed' && _surah == 71))
-              Padding(
-                padding: const EdgeInsets.only(top: 6),
+            if (audio.reciter.sourceType == 'azzawi-timed' && _surah == 71)
+              const Padding(
+                padding: EdgeInsets.only(top: 6),
                 child: Text(
-                  audio.reciter.sourceType == 'azzawi-timed'
-                      ? 'تسجيل نوح المتاح ينتهي عند الآية ٢٣. اختر قارئًا آخر للآيات ٢٤–٢٨.'
-                      : audio.reciter.style,
-                  style: const TextStyle(
+                  'تسجيل نوح المتاح ينتهي عند الآية ٢٣. اختر قارئًا آخر للآيات ٢٤–٢٨.',
+                  style: TextStyle(
                     fontSize: 12,
                     color: AdultColors.textSecondary,
                   ),

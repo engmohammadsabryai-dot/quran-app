@@ -52,7 +52,9 @@ class RepetitionControllerCard extends StatelessWidget {
     ],
   );
   @override
-  Widget build(BuildContext context) => Card(
+  Widget build(BuildContext context) {
+    if (audioState.mode == PlaybackMode.tilawa) return _tilawaCard(context);
+    return Card(
     margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
     child: Padding(
       padding: const EdgeInsets.all(16),
@@ -123,6 +125,78 @@ class RepetitionControllerCard extends StatelessWidget {
               ),
               IconButton(
                 tooltip: 'الآية التالية',
+                onPressed: onSkipNext,
+                icon: const Icon(Icons.skip_previous),
+              ),
+            ],
+          ),
+        ],
+      ),
+    ),
+    );
+  }
+
+  /// Recitation mode shows only what a continuous reading needs: no repeat
+  /// count, no echo delay, no cycle counter.
+  Widget _tilawaCard(BuildContext context) => Card(
+    margin: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
+    child: Padding(
+      padding: const EdgeInsets.all(16),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          const Text(
+            'وضع التلاوة',
+            style: TextStyle(fontSize: 19, fontWeight: FontWeight.bold),
+          ),
+          const SizedBox(height: 8),
+          Text(
+            '${audioState.reciter.nameArabic}\n'
+            'سورة ${audioState.currentItem?.surahArabicName ?? surahArabicName} · '
+            '${AppConstants.getRiwayah(audioState.reciter.riwayahId).nameArabic}',
+          ),
+          const SizedBox(height: 8),
+          const Text(
+            'قراءة متصلة: السورة تُقرأ كاملة ثم تنتقل للسورة التالية تلقائيًا، '
+            'بدون تكرار ولا ترديد.',
+          ),
+          if (audioState.isBuffering)
+            const Padding(
+              padding: EdgeInsets.only(top: 8),
+              child: LinearProgressIndicator(),
+            ),
+          if (audioState.errorMessage != null)
+            Padding(
+              padding: const EdgeInsets.only(top: 8),
+              child: Text(
+                audioState.errorMessage!,
+                style: const TextStyle(color: Colors.red, fontSize: 12),
+              ),
+            ),
+          const SizedBox(height: 12),
+          Wrap(
+            alignment: WrapAlignment.center,
+            spacing: 10,
+            runSpacing: 8,
+            children: [
+              IconButton(
+                tooltip: 'السابق',
+                onPressed: onSkipPrevious,
+                icon: const Icon(Icons.skip_next),
+              ),
+              FilledButton.icon(
+                onPressed: audioState.currentItem == null
+                    ? onPlayRange
+                    : onTogglePlayPause,
+                icon: Icon(
+                  audioState.isPlaying ? Icons.pause : Icons.play_arrow,
+                ),
+                label: Text(
+                  audioState.isPlaying ? 'إيقاف مؤقت' : 'تشغيل التلاوة',
+                ),
+              ),
+              IconButton(
+                tooltip: 'التالي',
                 onPressed: onSkipNext,
                 icon: const Icon(Icons.skip_previous),
               ),

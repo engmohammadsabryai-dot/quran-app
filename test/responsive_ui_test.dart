@@ -1,3 +1,4 @@
+import 'dart:convert';
 import 'dart:io';
 import 'package:flutter/services.dart';
 import 'dart:ui' as ui;
@@ -307,8 +308,22 @@ void main() {
       final svg = find.byKey(const ValueKey('original-mushaf-page-604'));
       expect(svg, findsOneWidget);
       final rect = tester.getRect(svg);
-      final scale = rect.width / 382.68;
-      await tester.tapAt(rect.topLeft + Offset(280 * scale, 382 * scale));
+      // Tap the middle of a real verse region read from the page geometry, so
+      // the test tracks the generated assets instead of a hard-coded point.
+      final geometry =
+          jsonDecode(File('assets/mushaf/604.json').readAsStringSync())
+              as Map<String, dynamic>;
+      final verse1141 = (geometry['rects'] as List)
+          .cast<List>()
+          .firstWhere((r) => r[0] == 114 && r[1] == 1);
+      final scale = rect.width / (geometry['viewBox'][2] as num).toDouble();
+      final center = Offset(
+        ((verse1141[3] as num).toDouble() + (verse1141[5] as num).toDouble()) /
+            2,
+        ((verse1141[4] as num).toDouble() + (verse1141[6] as num).toDouble()) /
+            2,
+      );
+      await tester.tapAt(rect.topLeft + center * scale);
       await tester.pump();
       expect(tappedSurah, 114);
       expect(tappedAyah, 1);
@@ -458,4 +473,59 @@ void main() {
       },
     );
   }
+
+  testWidgets(
+    'QuranSearchDialog renders results without overflow at 320px and 1.4x scale',
+    (tester) async {
+      tester.view.physicalSize = const Size(320, 640);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final f = _Fixture();
+      await tester.pumpWidget(
+        f.host(
+          Scaffold(body: QuranSearchDialog(onSelectVerse: (_, __, ___) {})),
+          scale: 1.4,
+        ),
+      );
+      await _warm(tester);
+      await tester.enterText(find.byType(TextField), 'الصمد');
+      await _warm(tester);
+      expect(find.byIcon(Icons.play_circle_outline), findsWidgets);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(f.close);
+    },
+  );
+
+  testWidgets(
+    'RiwayahListeningCard starts full surah playback when currentItem is null',
+    (tester) async {
+      tester.view.physicalSize = const Size(360, 800);
+      tester.view.devicePixelRatio = 1;
+      addTearDown(tester.view.resetPhysicalSize);
+      addTearDown(tester.view.resetDevicePixelRatio);
+      final f = _Fixture();
+      f.audio.setRepetitionSettings(
+        reciter: AppConstants.availableReciters.firstWhere(
+          (r) => r.id == 'kouchi_warsh',
+        ),
+      );
+      expect(f.audio.state.currentItem, isNull);
+      await tester.pumpWidget(
+        f.host(const Scaffold(body: RiwayahListeningCard(surahNumber: 112))),
+      );
+      await _warm(tester);
+      await tester.tap(find.text('تشغيل السورة'));
+      await _warm(tester);
+      expect(f.audio.state.currentItem?.surahNumber, 112);
+      expect(f.audio.state.currentItem?.isWholeSurah, isTrue);
+      expect(f.audio.state.currentItem?.ayahNumber, 0);
+      expect(f.audio.state.isPlaying, isTrue);
+      expect(f.port.playCalls, 1);
+      expect(tester.takeException(), isNull);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(f.close);
+    },
+  );
 }
