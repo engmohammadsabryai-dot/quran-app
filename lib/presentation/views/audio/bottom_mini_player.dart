@@ -99,7 +99,9 @@ class BottomMiniPlayer extends StatelessWidget {
                     icon: const Icon(Icons.stop),
                   ),
                   IconButton(
-                    tooltip: 'إعدادات التكرار',
+                    tooltip: state.mode == PlaybackMode.tilawa
+                        ? 'إعدادات الصوت'
+                        : 'إعدادات التكرار',
                     onPressed: () => AudioSettingsSheet.show(context),
                     icon: const Icon(Icons.tune),
                   ),
