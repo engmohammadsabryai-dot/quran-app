@@ -1,5 +1,4 @@
-<manifest xmlns:android="http://schemas.android.com/apk/res/android"
-    package="com.quran.memorization.mushaf">
+<manifest xmlns:android="http://schemas.android.com/apk/res/android">
 
     <!-- Permissions for Audio Engine, Streaming, Background Service, Notifications & Lockscreen -->
     <uses-permission android:name="android.permission.INTERNET"/>
@@ -19,7 +18,7 @@
         
         <!-- AudioServiceActivity for just_audio & audio_service integration -->
         <activity
-            android:name=".MainActivity"
+            android:name="com.quran.memorization.mushaf.MainActivity"
             android:exported="true"
             android:launchMode="singleTop"
             android:theme="@style/LaunchTheme"

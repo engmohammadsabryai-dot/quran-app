@@ -9,6 +9,9 @@
 الحد الأدنى للاعتماديات المثبتة: Flutter 3.44 وDart 3.12.
 
 ```text
+python -m pip install -r tools/requirements-mushaf.txt
+python tools/prepare_mushaf.py
+python tools/prepare_audio.py
 flutter pub get
 flutter analyze
 flutter test
@@ -34,7 +37,9 @@ flutter build apk --debug
 
 ## البناء والتوقيع
 
-CI يشغّل التحليل والاختبارات ويبني APK تجريبيًا. لا ينشر نسخة إنتاج تلقائيًا.
+ينشئ التحضير صفحات المصحف من مصدر مثبت ويتحقق من مطابقته للنص المراجع. يشغل CI التحليل والاختبارات ويبني APK تجريبيًا وAAB غير موقّع للتحقق. لا ينشر نسخة إنتاج تلقائيًا.
+
+راجع [قائمة تجهيز المتجر](docs/play-release.md) و[مسودة سياسة الخصوصية](docs/privacy-policy.md). لا تعد استخدام أي مفتاح سابق محفوظ في تاريخ Git العام.
 لتوقيع نسخة إنتاج، ضع قيمك المحلية في `android/key.properties`:
 
 ```properties

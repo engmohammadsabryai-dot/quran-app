@@ -20,6 +20,9 @@ class ProfileRepositoryImpl implements IProfileRepository {
   }
 
   @override
+  Future<void> deleteProfile(String userId) => _db.deleteProfile(userId);
+
+  @override
   Future<void> createProfile(UserProfile profile) async {
     await _db.upsertProfile(profile);
   }

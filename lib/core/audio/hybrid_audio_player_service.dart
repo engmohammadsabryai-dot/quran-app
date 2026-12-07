@@ -450,7 +450,7 @@ class HybridAudioPlayerService {
       final offset = localAsset ? 0.0 : (source['offset_ms'] as num).toDouble();
       final audio = localAsset
           ? AudioSource.asset(
-              'assets/audio/azzawi_surah_${item.surahNumber.toString().padLeft(3, '0')}.mp3',
+              'assets/bundled_audio/azzawi_surah_${item.surahNumber.toString().padLeft(3, '0')}.mp3',
             )
           : await _fullSurahSource(item.surahNumber, reciter: reader);
       return ClippingAudioSource(
@@ -509,7 +509,7 @@ class HybridAudioPlayerService {
         );
       }
       return AudioSource.asset(
-        'assets/audio/azzawi_${item.surahNumber}_${item.ayahNumber}.wav',
+        'assets/bundled_audio/azzawi_${item.surahNumber}_${item.ayahNumber}.mp3',
       );
     }
     return _resolveAudioSource(
@@ -739,10 +739,10 @@ class HybridAudioPlayerService {
         AppConstants.availableReciters.any(
           (r) => r.id == reciterId && r.sourceType == 'everyayah',
         )) {
-      return 'assets/audio/fatiha_${reciterId}_$ayah.mp3';
+      return 'assets/bundled_audio/fatiha_${reciterId}_$ayah.mp3';
     }
     if (reciterId == 'husary_murattal' && surah == 15 && ayah == 9) {
-      return 'assets/audio/husary_15_9.mp3';
+      return 'assets/bundled_audio/husary_15_9.mp3';
     }
     if (!((surah == 2 && ayah >= 1 && ayah <= 5) ||
         (surah == 112 && ayah >= 1 && ayah <= 4))) {
@@ -759,7 +759,7 @@ class HybridAudioPlayerService {
       'hudhaify_hafs': 'hudhaifi_',
     };
     final prefix = prefixes[reciterId];
-    return prefix == null ? null : 'assets/audio/$prefix${surah}_$ayah.wav';
+    return prefix == null ? null : 'assets/bundled_audio/$prefix${surah}_$ayah.mp3';
   }
 
   Future<UriAudioSource> _fullSurahSource(
@@ -768,10 +768,10 @@ class HybridAudioPlayerService {
   }) async {
     final reader = reciter ?? _currentReciter;
     if (reader.id == 'abdulrasheed_soufi' && surah == 1) {
-      return AudioSource.asset('assets/audio/soufi_surah_001.mp3');
+      return AudioSource.asset('assets/bundled_audio/soufi_surah_001.mp3');
     }
     if (reader.riwayahId != 'hafs' && surah == 1) {
-      return AudioSource.asset('assets/audio/riwayah_${reader.id}_001.mp3');
+      return AudioSource.asset('assets/bundled_audio/riwayah_${reader.id}_001.mp3');
     }
     final url = reader.getSurahAudioUrl(surah);
     final directory = await getApplicationDocumentsDirectory();

@@ -3,6 +3,8 @@ from pathlib import Path
 from collections import defaultdict
 from fontTools.pens.boundsPen import BoundsPen
 from fontTools.svgLib.path import parse_path
+import argparse
+from functools import partial
 import hashlib
 import json
 import re
@@ -10,17 +12,15 @@ import shutil
 import xml.etree.ElementTree as ET
 
 ROOT = Path(__file__).resolve().parents[1]
-SOURCE = Path(r'C:\Users\Ac\Documents\CODING PROJECTS\QURAAN APP\mushaf\MushafDatabase-Ligature-Based-SVG-main')
 DEST = ROOT / 'assets/mushaf'
 
 
-def process(page):
-    source = SOURCE / 'SVG V1.01' / f'{page:03}.svg'
+def process(source_dir, page):
+    source = source_dir / 'SVG V1.01' / f'{page:03}.svg'
     data = source.read_bytes()
     root = ET.fromstring(data)
     viewport = [float(v) for v in root.attrib['viewBox'].split()]
     geometry_file = DEST / f'{page:03}.json'
-    cached_geometry = geometry_file.exists()
     rects = {}
     words = []
     for node in root.iter():
@@ -34,8 +34,6 @@ def process(page):
         if 'data-hafs' in attr and 'data-word-index-in-ayah' in attr:
             imlaey = attr.get('data-imlaey', '')
             words.append((surah, ayah, int(attr['data-word-index-in-ayah']), attr['data-hafs'], attr.get('data-type') == 'text', imlaey))
-        if cached_geometry:
-            continue
         pen = BoundsPen(None)
         for child in node.iter():
             if child.tag.endswith('path') and child.attrib.get('d'):
@@ -50,19 +48,22 @@ def process(page):
         else:
             rects[key] = (x1, y1, x2, y2)
     geometry = {'viewBox': viewport, 'rects': [[*key, *[round(v, 2) for v in bounds]] for key, bounds in rects.items()]}
-    if not cached_geometry:
-        geometry_file.write_text(json.dumps(geometry, separators=(',', ':')), encoding='utf-8')
+    geometry_file.write_text(json.dumps(geometry, separators=(',', ':')), encoding='utf-8')
     shutil.copyfile(source, DEST / f'{page:03}.svg')
     return page, words, hashlib.sha256(data).hexdigest(), len(json.loads(geometry_file.read_text())['rects'])
 
 
 def main():
+    parser = argparse.ArgumentParser(description="Import the pinned Mushaf Database SVG dataset")
+    parser.add_argument("source", type=Path, help="Local checkout of the upstream repository")
+    args = parser.parse_args()
+    source = args.source.resolve(strict=True)
     DEST.mkdir(parents=True, exist_ok=True)
     verses = defaultdict(dict)
     hashes = {}
     rect_count = 0
     with ProcessPoolExecutor(max_workers=4) as pool:
-        for page, words, digest, count in pool.map(process, range(1, 605)):
+        for page, words, digest, count in pool.map(partial(process, source), range(1, 605)):
             for surah, ayah, index, text, is_text, imlaey in words:
                 old = verses[(surah, ayah)].get(index)
                 assert old is None or old == (text, is_text, imlaey), (page, surah, ayah, index)
@@ -85,9 +86,11 @@ def main():
             'text': uthmanic,
             'imlaey': imlaey_clean
         })
-    (ROOT / 'assets/data/kfgqpc-hafs.json').write_text(json.dumps({'quran': rows}, ensure_ascii=False, separators=(',', ':')), encoding='utf-8')
+    existing = json.loads((ROOT / 'assets/data/kfgqpc-hafs.json').read_text(encoding='utf-8'))
+    if existing.get('quran') != rows:
+        raise SystemExit('Pinned SVG text does not match the reviewed Quran dataset; do not ship.')
     (DEST / 'source-hashes.json').write_text(json.dumps(hashes, indent=2), encoding='utf-8')
-    shutil.copyfile(SOURCE / 'LICENSE', DEST / 'LICENSE.txt')
+    shutil.copyfile(source / 'LICENSE', DEST / 'LICENSE.txt')
     print(f'Imported 604 pages, {len(rows)} verses and {rect_count} exact verse-line rectangles', flush=True)
 
 

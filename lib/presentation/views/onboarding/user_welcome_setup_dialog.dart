@@ -1,13 +1,16 @@
 import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import 'package:just_audio/just_audio.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../../core/audio/audio_player_port.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../domain/models/user_profile.dart';
 import '../../blocs/profile/profile_bloc.dart';
 import '../../blocs/profile/profile_event.dart';
+import '../privacy/privacy_notice.dart';
 
 class UserWelcomeSetupDialog extends StatefulWidget {
   final UserProfile? existingProfile;
@@ -82,7 +85,7 @@ class _UserWelcomeSetupDialogState extends State<UserWelcomeSetupDialog> {
 
   Future<void> _startIntro() async {
     try {
-      await _intro!.load(AudioSource.asset('assets/audio/husary_15_9.mp3'));
+      await _intro!.load(AudioSource.asset('assets/bundled_audio/husary_15_9.mp3'));
       if (!mounted) return;
       unawaited(
         _intro!.play().catchError((Object _) {
@@ -293,7 +296,11 @@ class _UserWelcomeSetupDialogState extends State<UserWelcomeSetupDialog> {
                         style: const TextStyle(color: Colors.red),
                       ),
                     ),
-                  const SizedBox(height: 22),
+                  TextButton(
+                    onPressed: () => showPrivacyNotice(context),
+                    child: const Text('الخصوصية وحذف البيانات'),
+                  ),
+                  const SizedBox(height: 12),
                   FilledButton(
                     key: const ValueKey('save-profile'),
                     onPressed: _saving ? null : _save,

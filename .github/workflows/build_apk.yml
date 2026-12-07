@@ -1,7 +1,7 @@
 name: Validate Android app
 on:
   push:
-    branches: [main, master]
+    branches: [main, master, 'fix/play-readiness']
   pull_request:
     branches: [main, master]
   workflow_dispatch:
@@ -21,6 +21,13 @@ jobs:
           flutter-version: '3.47.7'
           channel: stable
           cache: true
+      - uses: actions/setup-python@v5
+        with:
+          python-version: '3.12'
+      - run: python -m pip install -r tools/requirements-mushaf.txt
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: python tools/prepare_mushaf.py
+      - run: python tools/prepare_audio.py
       - run: flutter pub get
       - run: flutter analyze
       - run: flutter test
@@ -30,5 +37,15 @@ jobs:
         with:
           name: quran-app-debug
           path: build/app/outputs/flutter-apk/app-debug.apk
+          if-no-files-found: error
+          retention-days: 14
+      - name: Build unsigned App Bundle for verification only
+        env:
+          ORG_GRADLE_PROJECT_allowUnsignedRelease: 'true'
+        run: flutter build appbundle --release
+      - uses: actions/upload-artifact@v4
+        with:
+          name: quran-app-unsigned-verification
+          path: build/app/outputs/bundle/release/app-release.aab
           if-no-files-found: error
           retention-days: 14

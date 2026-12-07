@@ -14,7 +14,8 @@ class SecureStorageService {
           );
 
   static const String _keyActiveUserId = 'active_user_id';
-  static const String _keyParentalPin = 'parental_gate_pin';
+  static const String _keyParentalPin = 'parental_gate_pin_device_verified_v2';
+  static const String _legacyParentalPin = 'parental_gate_pin';
   static const String _keyFailedAttempts = 'parental_failed_attempts';
   static const String _keyLockUntil = 'parental_lock_until';
 
@@ -31,6 +32,9 @@ class SecureStorageService {
       throw ArgumentError('PIN must contain 4 to 8 digits');
     }
     await _storage.write(key: _keyParentalPin, value: pin);
+    await _storage.delete(key: _legacyParentalPin);
+    await _storage.delete(key: _keyFailedAttempts);
+    await _storage.delete(key: _keyLockUntil);
   }
 
   Future<String?> getParentalPin() async {

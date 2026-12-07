@@ -1,4 +1,5 @@
 import 'dart:async';
+
 import 'package:drift/drift.dart';
 import 'package:rxdart/rxdart.dart';
 
@@ -475,6 +476,42 @@ class AppDatabase {
     } else {
       _publish('profiles', _profilesSubject, list, (value) => value.toJson());
     }
+  }
+
+  Future<void> deleteProfile(String userId) async {
+    final previous = _profilesSubject.value;
+    final deleting = previous.where((profile) => profile.userId == userId);
+    if (deleting.isEmpty) return;
+    var remaining = previous
+        .where((profile) => profile.userId != userId)
+        .toList();
+    if (deleting.single.isActive && remaining.isNotEmpty) {
+      final next =
+          remaining.where((profile) => profile.isChild).firstOrNull ??
+          remaining.first;
+      remaining = [
+        for (final profile in remaining)
+          profile.copyWith(isActive: profile.userId == next.userId),
+      ];
+    }
+    final plans = _plansSubject.value.where((p) => p.userId != userId).toList();
+    final tasks = _tasksSubject.value.where((t) => t.userId != userId).toList();
+    final rewards = _rewardsSubject.value
+        .where((r) => r.userId != userId)
+        .toList();
+    final games = Map.of(_gameProgress)..remove(userId);
+    _store?.transaction(() {
+      _store!.write('profiles', remaining.map((p) => p.toJson()).toList());
+      _store!.write('plans', plans.map((p) => p.toJson()).toList());
+      _store!.write('tasks', tasks.map((t) => t.toJson()).toList());
+      _store!.write('rewards', rewards.map((r) => r.toJson()).toList());
+      _store!.write('games', games.values.toList());
+    });
+    _gameProgress.remove(userId);
+    _plansSubject.add(List.unmodifiable(plans));
+    _tasksSubject.add(List.unmodifiable(tasks));
+    _rewardsSubject.add(List.unmodifiable(rewards));
+    _profilesSubject.add(List.unmodifiable(remaining));
   }
 
   // --- Plan DAO Stream & Operations ---

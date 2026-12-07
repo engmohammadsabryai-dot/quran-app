@@ -44,5 +44,7 @@ android/key.properties
 artifacts/
 
 # External raw reference datasets
-mushaf/
+/mushaf/
+/assets/mushaf/
+/assets/bundled_audio/
 *.zip

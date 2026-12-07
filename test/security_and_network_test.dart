@@ -56,6 +56,13 @@ void main() {
     },
   );
 
+  test('A legacy PIN does not count as device-verified enrollment', () async {
+    FlutterSecureStorage.setMockInitialValues({'parental_gate_pin': '9486'});
+    final storage = SecureStorageService();
+    expect(await storage.getParentalPin(), isNull);
+    expect(await storage.verifyParentalPin('9486'), isFalse);
+  });
+
   test('No default parental PIN can unlock the gate', () async {
     final storage = SecureStorageService();
     expect(await storage.verifyParentalPin('1234'), isFalse);

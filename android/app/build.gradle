@@ -14,12 +14,12 @@ if (localPropertiesFile.exists()) {
 
 def flutterVersionCode = localProperties.getProperty('flutter.versionCode')
 if (flutterVersionCode == null) {
-    flutterVersionCode = '1'
+    flutterVersionCode = '2008'
 }
 
 def flutterVersionName = localProperties.getProperty('flutter.versionName')
 if (flutterVersionName == null) {
-    flutterVersionName = '1.0'
+    flutterVersionName = '1.2.1'
 }
 
 def keystoreProperties = new Properties()
@@ -28,6 +28,18 @@ if (keystorePropertiesFile.exists()) {
     keystorePropertiesFile.withReader('UTF-8') { reader ->
         keystoreProperties.load(reader)
     }
+}
+
+def signingFields = ['storeFile', 'storePassword', 'keyAlias', 'keyPassword']
+def hasReleaseSigning = signingFields.every { keystoreProperties[it]?.toString()?.trim() }
+if (keystorePropertiesFile.exists() &&
+        (!hasReleaseSigning || !file(keystoreProperties['storeFile']).isFile())) {
+    throw new GradleException('Invalid local release signing configuration; check android/key.properties.')
+}
+def allowUnsignedRelease = providers.gradleProperty('allowUnsignedRelease').orNull == 'true'
+if (!hasReleaseSigning && !allowUnsignedRelease &&
+        gradle.startParameter.taskNames.any { it.toLowerCase(java.util.Locale.ROOT).contains('release') }) {
+    throw new GradleException('Release requires a new local upload key. For validation only, set ORG_GRADLE_PROJECT_allowUnsignedRelease=true.')
 }
 
 android {
@@ -49,9 +61,9 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.quran.memorization.mushaf"
+        applicationId "com.engmohammadsabry.quran"
         minSdkVersion flutter.minSdkVersion
-        targetSdkVersion flutter.targetSdkVersion
+        targetSdkVersion 36
         versionCode flutterVersionCode.toInteger()
         versionName flutterVersionName
         multiDexEnabled true
@@ -70,7 +82,7 @@ android {
 
     buildTypes {
         release {
-            signingConfig signingConfigs.release
+            if (hasReleaseSigning) signingConfig signingConfigs.release
             minifyEnabled false
             shrinkResources false
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'

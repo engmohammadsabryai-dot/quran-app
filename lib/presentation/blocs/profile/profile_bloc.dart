@@ -1,5 +1,7 @@
 import 'dart:async';
+
 import 'package:flutter_bloc/flutter_bloc.dart';
+
 import '../../../domain/repositories/i_profile_repository.dart';
 import 'profile_event.dart';
 import 'profile_state.dart';
@@ -21,11 +23,7 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
         orElse: () => event.profiles.isNotEmpty ? event.profiles.first : null,
       );
       emit(
-        state.copyWith(
-          profiles: event.profiles.cast(),
-          activeProfile: active,
-          isLoading: false,
-        ),
+        ProfileState(profiles: event.profiles.cast(), activeProfile: active),
       );
     });
 
@@ -71,6 +69,9 @@ class ProfileBloc extends Bloc<ProfileEvent, ProfileState> {
       emit(state.copyWith(errorMessage: 'فشل في إضافة الملف الشخصي: $e'));
     }
   }
+
+  Future<void> deleteProfile(String userId) =>
+      _profileRepository.deleteProfile(userId);
 
   @override
   Future<void> close() {

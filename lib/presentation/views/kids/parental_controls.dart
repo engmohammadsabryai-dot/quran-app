@@ -1,5 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:uuid/uuid.dart';
+
 import '../../../data/datasources/local/database.dart';
 import '../../../data/datasources/secure/secure_storage_service.dart';
 import '../../../domain/models/parental_reward.dart';
@@ -9,7 +11,25 @@ Future<bool> unlockParentalGate(
   SecureStorageService? storage,
 }) async {
   final secure = storage ?? SecureStorageService();
-  final hasPin = await secure.getParentalPin() != null;
+  bool hasPin;
+  try {
+    hasPin = await secure.getParentalPin() != null;
+    if (!hasPin) {
+      final approved = await const MethodChannel('quran_app/parent_device_auth')
+          .invokeMethod<bool>('confirmDeviceCredential');
+      if (approved != true) return false;
+      hasPin = await secure.getParentalPin() != null;
+    }
+  } on Exception {
+    if (context.mounted) {
+      ScaffoldMessenger.maybeOf(context)?.showSnackBar(
+        const SnackBar(
+          content: Text('فعّل قفل شاشة الجهاز لتعيين رمز ولي الأمر.'),
+        ),
+      );
+    }
+    return false;
+  }
   if (!context.mounted) return false;
   return await showDialog<bool>(
         context: context,
@@ -54,8 +74,7 @@ class _PinDialogState extends State<_PinDialog> {
       } else {
         setState(() {
           _busy = false;
-          _error =
-              'الرمز غير صحيح أو مقفل مؤقتًا. بعد 5 محاولات خاطئة انتظر 5 دقائق.';
+          _error = 'الرمز غير صحيح أو مقفل مؤقتًا. بعد 5 محاولات خاطئة انتظر 5 دقائق.';
         });
       }
     } catch (_) {

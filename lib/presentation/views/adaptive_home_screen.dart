@@ -23,8 +23,6 @@ class AdaptiveHomeScreen extends StatefulWidget {
 }
 
 class _AdaptiveHomeScreenState extends State<AdaptiveHomeScreen> {
-  bool _hasEnteredApp = false;
-
   @override
   Widget build(BuildContext context) {
     return BlocConsumer<ProfileBloc, ProfileState>(
@@ -50,19 +48,14 @@ class _AdaptiveHomeScreenState extends State<AdaptiveHomeScreen> {
           );
         }
         // 1. Initial User Welcome Window with Surah Al-Hijr Ayah 9 recitation by Mahmoud Khalil Al-Husary
-        if (!_hasEnteredApp) {
+        if (state.activeProfile == null) {
           return Scaffold(
             backgroundColor: const Color(0xFFF1F5F9),
             body: SafeArea(
               child: Center(
                 child: UserWelcomeSetupDialog(
                   introPlayer: widget.introPlayer,
-                  existingProfile: state.activeProfile,
-                  onComplete: () {
-                    setState(() {
-                      _hasEnteredApp = true;
-                    });
-                  },
+                  onComplete: () {},
                 ),
               ),
             ),

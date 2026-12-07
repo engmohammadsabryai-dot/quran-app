@@ -77,7 +77,9 @@ void main() {
           expect(reader.directUrl, row['server']);
           expect(row['surah_total'], 114);
           expect(
-            File('assets/audio/riwayah_${reader.id}_001.mp3').lengthSync(),
+            File(
+              'assets/bundled_audio/riwayah_${reader.id}_001.mp3',
+            ).lengthSync(),
             greaterThan(10000),
           );
         }

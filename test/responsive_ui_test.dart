@@ -1,5 +1,6 @@
 import 'dart:io';
 import 'package:flutter/services.dart';
+import 'package:flutter_secure_storage/flutter_secure_storage.dart';
 import 'dart:ui' as ui;
 import 'package:flutter/material.dart';
 import 'package:flutter/rendering.dart';
@@ -25,6 +26,8 @@ import 'package:quran_memorization_engine/presentation/blocs/audio/audio_cubit.d
 import 'package:quran_memorization_engine/presentation/views/adult/adult_classical_home_view.dart';
 import 'package:quran_memorization_engine/presentation/views/kids/kids_interactive_home_view.dart';
 import 'package:quran_memorization_engine/presentation/views/adaptive_home_screen.dart';
+import 'package:quran_memorization_engine/presentation/views/profile/profile_switcher_sheet.dart';
+import 'package:quran_memorization_engine/data/datasources/secure/secure_storage_service.dart';
 import 'support/fake_audio_port.dart';
 import 'package:quran_memorization_engine/core/constants/app_constants.dart';
 import 'package:quran_memorization_engine/presentation/views/audio/riwayah_listening_card.dart';
@@ -412,6 +415,52 @@ void main() {
       await tester.runAsync(f.close);
     },
   );
+  testWidgets(
+    'Existing child cannot open profiles or the editor without the parent',
+    (tester) async {
+      FlutterSecureStorage.setMockInitialValues({});
+      const credentialChannel = MethodChannel('quran_app/parent_device_auth');
+      var credentialRequests = 0;
+      tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+        credentialChannel,
+        (_) async {
+          credentialRequests++;
+          return false;
+        },
+      );
+      addTearDown(
+        () => tester.binding.defaultBinaryMessenger.setMockMethodCallHandler(
+          credentialChannel,
+          null,
+        ),
+      );
+      final f = _Fixture();
+      final kid = f.db.profiles.firstWhere((profile) => profile.isChild);
+      await f.db.switchActiveProfile(kid.userId);
+      await tester.pumpWidget(f.host(const AdaptiveHomeScreen()));
+      await _warm(tester);
+      expect(find.byType(KidsInteractiveHomeView), findsOneWidget);
+      expect(find.byKey(const ValueKey('profile-age')), findsNothing);
+      await tester.tap(find.byKey(const ValueKey('switch-profile')));
+      await _warm(tester);
+      expect(credentialRequests, 1);
+      expect(find.byType(ProfileSwitcherSheet), findsNothing);
+      expect(find.byKey(const ValueKey('parent-pin')), findsNothing);
+
+      await SecureStorageService().saveParentalPin('4835');
+      await tester.tap(find.byKey(const ValueKey('switch-profile')));
+      await _warm(tester);
+      expect(find.byType(ProfileSwitcherSheet), findsNothing);
+      await tester.enterText(find.byKey(const ValueKey('parent-pin')), '4835');
+      await tester.tap(find.text('تأكيد'));
+      await _warm(tester);
+      expect(find.byType(ProfileSwitcherSheet), findsOneWidget);
+      expect(credentialRequests, 1);
+      await tester.pumpWidget(const SizedBox());
+      await tester.runAsync(f.close);
+    },
+  );
+
   for (final age in [14, 15]) {
     testWidgets(
       'Onboarding saves gender/avatar and routes age $age correctly',
@@ -421,6 +470,9 @@ void main() {
         addTearDown(tester.view.resetPhysicalSize);
         addTearDown(tester.view.resetDevicePixelRatio);
         final f = _Fixture();
+        for (final profile in f.db.profiles) {
+          await f.db.deleteProfile(profile.userId);
+        }
         final intro = FakeAudioPort();
         await tester.pumpWidget(f.host(AdaptiveHomeScreen(introPlayer: intro)));
         await _warm(tester);

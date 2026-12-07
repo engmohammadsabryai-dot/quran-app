@@ -1,5 +1,7 @@
 import 'dart:convert';
+
 import 'package:sqlite3/sqlite3.dart';
+
 import '../../../core/utils/prayer_splitter.dart';
 
 /// Relational projections retain a payload for lossless model round trips.
@@ -18,6 +20,7 @@ class PersistentStore {
     _database.execute('PRAGMA journal_mode=WAL');
     _database.execute('PRAGMA synchronous=FULL');
     _database.execute('PRAGMA foreign_keys=ON');
+    _database.execute('PRAGMA secure_delete=ON');
     _database.execute(
       'CREATE TABLE IF NOT EXISTS collections (name TEXT PRIMARY KEY, payload TEXT NOT NULL)',
     );
