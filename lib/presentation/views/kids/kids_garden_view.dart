@@ -57,7 +57,7 @@ class KidsGardenView extends StatelessWidget {
                     ),
                   ),
                   const Spacer(),
-                  Icon(
+                  const Icon(
                     Icons.star_rounded,
                     size: 16,
                     color: AdultColors.goldAccent,
