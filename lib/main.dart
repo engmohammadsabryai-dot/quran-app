@@ -21,6 +21,7 @@ import 'data/repositories/profile_repository_impl.dart';
 import 'data/repositories/task_repository_impl.dart';
 import 'presentation/blocs/audio/audio_cubit.dart';
 import 'presentation/blocs/kids/kids_garden_cubit.dart';
+import 'presentation/blocs/kids/kids_journey_cubit.dart';
 import 'presentation/blocs/mutashabihat/mutashabihat_cubit.dart';
 import 'presentation/blocs/plan/plan_bloc.dart';
 import 'presentation/blocs/profile/profile_bloc.dart';
@@ -140,6 +141,9 @@ class QuranAppRoot extends StatelessWidget {
           ),
           BlocProvider<KidsGardenCubit>(
             create: (_) => KidsGardenCubit(db: profileRepository.database),
+          ),
+          BlocProvider<KidsJourneyCubit>(
+            create: (_) => KidsJourneyCubit(),
           ),
           BlocProvider<MutashabihatCubit>(
             create: (_) =>
