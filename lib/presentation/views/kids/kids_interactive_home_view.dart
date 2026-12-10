@@ -21,6 +21,7 @@ import 'widgets/bubble_pop_game.dart';
 import 'widgets/parental_reward_card.dart';
 import 'widgets/quran_garden_tree.dart';
 import 'widgets/virtual_mascot_widget.dart';
+import '../audio/voice_recording_sheet.dart';
 
 class KidsInteractiveHomeView extends StatefulWidget {
   final VoidCallback? onSwitchProfile;
@@ -219,6 +220,16 @@ class _KidsInteractiveHomeViewState extends State<KidsInteractiveHomeView> {
                                         ),
                                         icon: const Icon(Icons.headphones),
                                         label: const Text('اسمع بس'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () =>
+                                            VoiceRecordingSheet.show(
+                                              context,
+                                              hint:
+                                                  'سجّل تلاوتك للآية وبعدها اسمعها وقارنها بالشيخ.',
+                                            ),
+                                        icon: const Icon(Icons.mic_none_rounded),
+                                        label: const Text('سجّل صوتي'),
                                       ),
                                       OutlinedButton.icon(
                                         onPressed: () =>
