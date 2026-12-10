@@ -41,6 +41,20 @@ jobs:
             echo "keyAlias=$KEY_ALIAS"
             echo "storeFile=upload-keystore.jks"
           } > android/key.properties
+      # The bundled WAV teaching samples are ~70 MB of the APK. Transcode them
+      # to 48 kbit/s mono AAC at build time so the shipped APK stays small; the
+      # player is pointed at the new .m4a names.
+      - name: Compress bundled audio samples
+        run: |
+          set -euo pipefail
+          if find assets/audio -name '*.wav' | grep -q .; then
+            while IFS= read -r f; do
+              ffmpeg -hide_banner -loglevel error -y -i "$f" -ac 1 -c:a aac -b:a 48k -movflags +faststart "${f%.wav}.m4a"
+              rm "$f"
+            done < <(find assets/audio -name '*.wav' | sort)
+            sed -i 's/\.wav/.m4a/g' lib/core/audio/hybrid_audio_player_service.dart
+          fi
+          du -sh assets/audio
       - run: flutter pub get
       - run: flutter analyze
       # The mushaf page/verse hit-region dataset is not in the repo, so two
