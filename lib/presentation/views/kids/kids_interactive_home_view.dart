@@ -77,10 +77,10 @@ class _Header extends StatelessWidget {
           InkWell(
             onTap: onSwitchProfile,
             borderRadius: BorderRadius.circular(12),
-            child: CircleAvatar(
+            child: const CircleAvatar(
               radius: 18,
               backgroundColor: AdultColors.primaryGreen,
-              child: const Icon(Icons.child_care, color: Colors.white, size: 20),
+              child: Icon(Icons.child_care, color: Colors.white, size: 20),
             ),
           ),
           const SizedBox(width: 10),
