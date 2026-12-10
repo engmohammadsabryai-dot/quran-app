@@ -2,7 +2,9 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../core/audio/hybrid_audio_player_service.dart';
+import '../../../core/constants/app_constants.dart';
 import '../../../data/datasources/local/database.dart';
+import '../../../domain/models/daily_task.dart';
 import '../../../domain/models/parental_reward.dart';
 import '../../blocs/audio/audio_cubit.dart';
 import '../../blocs/kids/kids_garden_cubit.dart';
@@ -37,8 +39,36 @@ class _KidsInteractiveHomeViewState extends State<KidsInteractiveHomeView> {
         context.read<KidsGardenCubit>().syncTasks(
           context.read<PlanBloc>().state.tasks,
         );
+        _useKidsReciter();
       }
     });
+  }
+
+  /// The garden flow is built around Al-Minshawi's teacher recording with
+  /// children repeating, so kids mode starts on it unless a teacher-style
+  /// reciter is already selected.
+  void _useKidsReciter() {
+    final audio = context.read<AudioCubit>();
+    if (audio.state.reciter.isTeacherStyle) return;
+    final teacher = AppConstants.availableReciters.firstWhere(
+      (r) => r.id == 'minshawi_teacher_kids',
+      orElse: () => audio.state.reciter,
+    );
+    if (teacher.id != audio.state.reciter.id) {
+      audio.setRepetitionSettings(reciter: teacher);
+    }
+  }
+
+  void _playWithReciter(String reciterId, DailyTask task) {
+    final audio = context.read<AudioCubit>();
+    final reciter = AppConstants.availableReciters.firstWhere(
+      (r) => r.id == reciterId,
+      orElse: () => audio.state.reciter,
+    );
+    if (reciter.id != audio.state.reciter.id) {
+      audio.setRepetitionSettings(reciter: reciter);
+    }
+    audio.playTask(task);
   }
 
   Future<void> _claim(ParentalReward reward) async {
@@ -68,7 +98,7 @@ class _KidsInteractiveHomeViewState extends State<KidsInteractiveHomeView> {
       backgroundColor: KidsColors.softBackground,
       appBar: AppBar(
         title: const Text(
-          'بستان القرآن',
+          'واحة القرآن',
           maxLines: 1,
           overflow: TextOverflow.ellipsis,
         ),
@@ -175,11 +205,20 @@ class _KidsInteractiveHomeViewState extends State<KidsInteractiveHomeView> {
                                     runSpacing: 10,
                                     children: [
                                       FilledButton.icon(
-                                        onPressed: () => context
-                                            .read<AudioCubit>()
-                                            .playTask(task),
-                                        icon: const Icon(Icons.volume_up),
-                                        label: const Text('استمع وردّد'),
+                                        onPressed: () => _playWithReciter(
+                                          'husary_muallim',
+                                          task,
+                                        ),
+                                        icon: const Icon(Icons.record_voice_over),
+                                        label: const Text('ردّد معايا'),
+                                      ),
+                                      OutlinedButton.icon(
+                                        onPressed: () => _playWithReciter(
+                                          'husary_murattal',
+                                          task,
+                                        ),
+                                        icon: const Icon(Icons.headphones),
+                                        label: const Text('اسمع بس'),
                                       ),
                                       OutlinedButton.icon(
                                         onPressed: () =>
