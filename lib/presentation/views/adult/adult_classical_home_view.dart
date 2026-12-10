@@ -10,6 +10,7 @@ import '../../blocs/plan/plan_event.dart';
 import '../../blocs/plan/plan_state.dart';
 import '../audio/bottom_mini_player.dart';
 import '../audio/riwayah_listening_card.dart';
+import '../audio/voice_recording_sheet.dart';
 import '../profile/profile_switcher_sheet.dart';
 import 'widgets/analytics_dashboard_header.dart';
 import 'widgets/classical_tabular_tracker.dart';
@@ -66,6 +67,12 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
         overflow: TextOverflow.ellipsis,
       ),
       actions: [
+        IconButton(
+          key: const ValueKey('record-voice-button'),
+          tooltip: 'سجّل تلاوتك',
+          icon: const Icon(Icons.mic_none_rounded),
+          onPressed: () => VoiceRecordingSheet.show(context),
+        ),
         IconButton(
           key: const ValueKey('quran-search-button'),
           tooltip: 'البحث في القرآن الكريم',
