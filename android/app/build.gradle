@@ -57,7 +57,7 @@ android {
 
     defaultConfig {
         applicationId appIdOverride ? appIdOverride : "com.quran.memorization.mushaf"
-        manifestPlaceholders = [appLabel: appLabel]
+        addManifestPlaceholders([appLabel: appLabel])
         minSdkVersion flutter.minSdkVersion
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
