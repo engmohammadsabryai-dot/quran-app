@@ -40,7 +40,7 @@ class KidsGardenState extends Equatable {
     this.starsCollected = 0,
     this.mascotName = 'بطل القرآن',
     this.mascotEmotion = MascotEmotion.happy,
-    this.mascotSpeechText = 'أهلًا بك في بستان القرآن 🌱',
+    this.mascotSpeechText = 'أهلًا بك في واحة القرآن 🌱',
     this.quizScore = 0,
     this.currentQuestionIndex = 0,
     this.currentWordIndex = 0,
@@ -146,7 +146,7 @@ class KidsGardenCubit extends Cubit<KidsGardenState> {
       state.copyWith(
         mascotName: clean,
         mascotSpeechText:
-            'أهلًا ${_female ? 'بكِ' : 'بك'} يا $clean! كل ورد تحفظه ينمّي بستانك 🌱',
+            'أهلًا ${_female ? 'بكِ' : 'بك'} يا $clean! كل ورد تحفظه ينمّي واحتك 🌱',
       ),
     );
   }
@@ -178,7 +178,7 @@ class KidsGardenCubit extends Cubit<KidsGardenState> {
             ? MascotEmotion.celebrating
             : state.mascotEmotion,
         mascotSpeechText: newCount > 0
-            ? 'أحسنت يا ${state.mascotName}! حفظك أنمى بستانك وأكسبك نجومًا 🌟'
+            ? 'أحسنت يا ${state.mascotName}! حفظك أنمى واحتك وأكسبك نجومًا 🌟'
             : state.mascotSpeechText,
       ),
     );
