@@ -44,42 +44,47 @@ jobs:
       - run: flutter pub get
       - run: flutter analyze
       # The mushaf page/verse hit-region dataset is not in the repo, so two
-      # mushaf tests fail here. Keep them visible but let the debug APK build.
+      # mushaf tests fail here. Keep them visible but let the APKs build.
       - run: flutter test
         continue-on-error: true
       - run: chmod +x android/gradlew
-      - name: Build the main APK
-        run: |
-          flutter build apk --debug
-          cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/quran-app.apk
-      - name: Build the side-by-side APK (applicationId com.sabry.quran.v2)
+      # Release build with a fresh package id: it installs next to the old
+      # debug-signed test app instead of clashing with it, and it is not
+      # debuggable.
+      - name: Build the release APKs
         env:
           APP_ID: com.sabry.quran.v2
         run: |
-          flutter build apk --debug
-          cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/quran-app-v2.apk
-      - name: Show package ids and signer files
+          flutter build apk --release --split-per-abi
+          ls -l build/app/outputs/flutter-apk/
+      - name: Rename the APKs
         run: |
-          for f in build/app/outputs/flutter-apk/quran-app.apk build/app/outputs/flutter-apk/quran-app-v2.apk; do
+          cd build/app/outputs/flutter-apk
+          cp app-arm64-v8a-release.apk quran-app-v2-arm64.apk
+          cp app-armeabi-v7a-release.apk quran-app-v2-armv7.apk
+          ls -l quran-app-v2-*.apk
+      - name: Show package id and signer
+        run: |
+          for f in build/app/outputs/flutter-apk/quran-app-v2-arm64.apk build/app/outputs/flutter-apk/quran-app-v2-armv7.apk; do
             echo "== $f"
-            unzip -p "$f" AndroidManifest.xml | grep -a -o 'com\.quran\.memorization\.mushaf[a-z0-9.]*' | sort -u
+            unzip -p "$f" AndroidManifest.xml | grep -a -c 'com.sabry.quran.v2' || true
             unzip -l "$f" 'META-INF/*.RSA'
           done
       - uses: actions/upload-artifact@v4
         with:
-          name: quran-app-debug
+          name: quran-app-release
           path: |
-            build/app/outputs/flutter-apk/quran-app.apk
-            build/app/outputs/flutter-apk/quran-app-v2.apk
+            build/app/outputs/flutter-apk/quran-app-v2-arm64.apk
+            build/app/outputs/flutter-apk/quran-app-v2-armv7.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Publish the debug APKs as a downloadable release
+      - name: Publish the release APKs as a downloadable release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-preview --yes --cleanup-tag || true
           gh release create apk-preview \
-            build/app/outputs/flutter-apk/quran-app.apk \
-            build/app/outputs/flutter-apk/quran-app-v2.apk \
-            --title "APK تجريبي — واحة القرآن" \
-            --notes "نسختان من فرع kids-waha-rename-audio. quran-app.apk بنفس معرّف التطبيق (بيحدّث فوق النسخة المثبتة بعد مسحها مرة واحدة). quran-app-v2.apk بمعرّف com.sabry.quran.v2 بيتثبت جنب القديمة. الاتنين موقّعين بنفس المفتاح الثابت."
+            build/app/outputs/flutter-apk/quran-app-v2-arm64.apk \
+            build/app/outputs/flutter-apk/quran-app-v2-armv7.apk \
+            --title "واحة القرآن — نسخة إصدار تجريبية" \
+            --notes "نسخة release موقّعة بمفتاح ثابت، بمعرّف حزمة com.sabry.quran.v2، فبتتثبت جنب أي نسخة قديمة من غير تعارض. arm64 لأغلب الأجهزة، armv7 للأجهزة الأقدم."
