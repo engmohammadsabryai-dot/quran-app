@@ -21,7 +21,7 @@ class BubblePopQuizDialog extends StatelessWidget {
           actions: [
             FilledButton(
               onPressed: () => Navigator.pop(context),
-              child: const Text('إلى البستان'),
+              child: const Text('إلى الواحة'),
             ),
           ],
         );
