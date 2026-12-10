@@ -21,6 +21,26 @@ jobs:
           flutter-version: '3.47.7'
           channel: stable
           cache: true
+      # One fixed keystore for every build, so a new APK updates over the
+      # installed one instead of failing with a signature conflict.
+      - name: Restore the fixed signing keystore
+        env:
+          KEYSTORE_BASE64: ${{ secrets.KEYSTORE_BASE64 }}
+          KEYSTORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          KEY_ALIAS: ${{ secrets.KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::error::KEYSTORE_BASE64 secret is missing"
+            exit 1
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > android/app/upload-keystore.jks
+          {
+            echo "storePassword=$KEYSTORE_PASSWORD"
+            echo "keyPassword=$KEY_PASSWORD"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "storeFile=upload-keystore.jks"
+          } > android/key.properties
       - run: flutter pub get
       - run: flutter analyze
       # The mushaf page/verse hit-region dataset is not in the repo, so two
@@ -28,18 +48,38 @@ jobs:
       - run: flutter test
         continue-on-error: true
       - run: chmod +x android/gradlew
-      - run: flutter build apk --debug
+      - name: Build the main APK
+        run: |
+          flutter build apk --debug
+          cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/quran-app.apk
+      - name: Build the side-by-side APK (applicationId com.sabry.quran.v2)
+        env:
+          APP_ID: com.sabry.quran.v2
+        run: |
+          flutter build apk --debug
+          cp build/app/outputs/flutter-apk/app-debug.apk build/app/outputs/flutter-apk/quran-app-v2.apk
+      - name: Show package ids and signer files
+        run: |
+          for f in build/app/outputs/flutter-apk/quran-app.apk build/app/outputs/flutter-apk/quran-app-v2.apk; do
+            echo "== $f"
+            unzip -p "$f" AndroidManifest.xml | grep -a -o 'com\.quran\.memorization\.mushaf[a-z0-9.]*' | sort -u
+            unzip -l "$f" 'META-INF/*.RSA'
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: quran-app-debug
-          path: build/app/outputs/flutter-apk/app-debug.apk
+          path: |
+            build/app/outputs/flutter-apk/quran-app.apk
+            build/app/outputs/flutter-apk/quran-app-v2.apk
           if-no-files-found: error
           retention-days: 14
-      - name: Publish the debug APK as a downloadable release
+      - name: Publish the debug APKs as a downloadable release
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           gh release delete apk-preview --yes --cleanup-tag || true
-          gh release create apk-preview build/app/outputs/flutter-apk/app-debug.apk \
+          gh release create apk-preview \
+            build/app/outputs/flutter-apk/quran-app.apk \
+            build/app/outputs/flutter-apk/quran-app-v2.apk \
             --title "APK تجريبي — واحة القرآن" \
-            --notes "نسخة تجريبية من فرع kids-waha-rename-audio للمعاينة على أندرويد. مش نسخة نهائية."
+            --notes "نسختان من فرع kids-waha-rename-audio. quran-app.apk بنفس معرّف التطبيق (بيحدّث فوق النسخة المثبتة بعد مسحها مرة واحدة). quran-app-v2.apk بمعرّف com.sabry.quran.v2 بيتثبت جنب القديمة. الاتنين موقّعين بنفس المفتاح الثابت."
