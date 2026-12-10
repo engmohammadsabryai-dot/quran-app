@@ -1,0 +1,42 @@
+name: Compress bundled audio
+
+# One-off helper: transcodes the bundled WAV teaching samples to 48 kbit/s
+# mono AAC so they stop dominating the APK size, points the player at the new
+# files and commits the result back to the branch.
+on:
+  workflow_dispatch:
+
+permissions:
+  contents: write
+
+jobs:
+  compress:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          ref: kids-waha-rename-audio
+      - name: Transcode WAV samples to AAC
+        run: |
+          set -euo pipefail
+          before=0
+          after=0
+          count=0
+          while IFS= read -r f; do
+            out="${f%.wav}.m4a"
+            ffmpeg -hide_banner -loglevel error -y -i "$f" -ac 1 -c:a aac -b:a 48k -movflags +faststart "$out"
+            before=$((before + $(stat -c%s "$f")))
+            after=$((after + $(stat -c%s "$out")))
+            rm "$f"
+            count=$((count + 1))
+          done < <(find assets/audio -name '*.wav' | sort)
+          echo "converted $count files: $before bytes -> $after bytes"
+      - name: Point the code at the new files
+        run: sed -i 's/\.wav/.m4a/g' lib/core/audio/hybrid_audio_player_service.dart
+      - name: Commit the compressed audio
+        run: |
+          git config user.name "audio-compressor"
+          git config user.email "actions@users.noreply.github.com"
+          git add -A assets/audio lib/core/audio/hybrid_audio_player_service.dart
+          git commit -m "صوت: تحويل عينات WAV المدمجة إلى AAC ٤٨ كيلوبت لتقليل حجم الـAPK"
+          git push origin HEAD:kids-waha-rename-audio
