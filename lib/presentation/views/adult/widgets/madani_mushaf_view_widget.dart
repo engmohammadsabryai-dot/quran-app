@@ -5,6 +5,7 @@ import 'package:flutter_svg/flutter_svg.dart';
 import '../../../../core/constants/app_constants.dart';
 import '../../../../core/theme/app_theme.dart';
 import '../../../../data/datasources/local/quran_text_data.dart';
+import '../../../../data/datasources/local/tajweed_text_data.dart';
 
 class MadaniMushafViewWidget extends StatefulWidget {
   final int pageNumber, surahNumber, fromAyah, toAyah;
@@ -30,6 +31,45 @@ class MadaniMushafViewWidget extends StatefulWidget {
 
 class _MadaniMushafViewWidgetState extends State<MadaniMushafViewWidget> {
   bool _original = true;
+
+  /// The Madani page artwork (one SVG + hit-region JSON per page) is not in
+  /// the repository, so the original-page mode can only be offered when the
+  /// files are actually bundled. Without them the page view silently failed
+  /// with "تعذر فتح صفحة المصحف" on every page.
+  bool _pageArtwork = false;
+
+  @override
+  void initState() {
+    super.initState();
+    _prepare();
+  }
+
+  Future<void> _prepare() async {
+    var artwork = false;
+    try {
+      await rootBundle.load('assets/mushaf/001.svg');
+      artwork = true;
+    } catch (_) {
+      artwork = false;
+    }
+    await TajweedTextData.ensureLoaded();
+    if (!mounted) return;
+    setState(() {
+      _pageArtwork = artwork;
+      _original = artwork;
+    });
+  }
+
+  List<InlineSpan> _ayahSpans(int surah, int ayah) {
+    final tajweed = TajweedTextData.spans(surah, ayah);
+    if (tajweed.isNotEmpty) return tajweed;
+    return <InlineSpan>[
+      TextSpan(
+        text:
+            '${QuranTextData.getAyahText(surah, ayah)} ﴿${QuranTextData.toArabicDigits(ayah)}﴾',
+      ),
+    ];
+  }
   List<MadaniPageInfo> get _portions => widget.portions.isNotEmpty
       ? widget.portions
       : [
@@ -82,11 +122,12 @@ class _MadaniMushafViewWidgetState extends State<MadaniMushafViewWidget> {
               runSpacing: 6,
               alignment: WrapAlignment.center,
               children: [
-                ChoiceChip(
-                  label: const Text('صفحة المصحف الأصلية'),
-                  selected: _original,
-                  onSelected: (_) => setState(() => _original = true),
-                ),
+                if (_pageArtwork)
+                  ChoiceChip(
+                    label: const Text('صفحة المصحف الأصلية'),
+                    selected: _original,
+                    onSelected: (_) => setState(() => _original = true),
+                  ),
                 ChoiceChip(
                   label: const Text('نص مرن'),
                   selected: !_original,
@@ -95,7 +136,11 @@ class _MadaniMushafViewWidgetState extends State<MadaniMushafViewWidget> {
               ],
             ),
             const SizedBox(height: 8),
-            if (_original) ...[
+            if (!_original && TajweedTextData.isAvailable) ...[
+              const _TajweedLegend(),
+              const SizedBox(height: 4),
+            ],
+            if (_original && _pageArtwork) ...[
               const Text(
                 'كبّر بإصبعين، واضغط على الآية لبدء تلاوتها.',
                 textAlign: TextAlign.center,
@@ -145,8 +190,10 @@ class _MadaniMushafViewWidgetState extends State<MadaniMushafViewWidget> {
                             ? AdultColors.goldAccent.withValues(alpha: .35)
                             : null,
                       ),
-                      child: Text(
-                        '${QuranTextData.getAyahText(part.surahNumber, ayah)} ﴿${QuranTextData.toArabicDigits(ayah)}﴾',
+                      child: Text.rich(
+                        TextSpan(
+                          children: _ayahSpans(part.surahNumber, ayah),
+                        ),
                         textAlign: TextAlign.center,
                         style: const TextStyle(
                           fontFamily: 'Amiri',
@@ -280,5 +327,37 @@ class _OriginalPage extends StatelessWidget {
         ),
       );
     },
+  );
+}
+
+class _TajweedLegend extends StatelessWidget {
+  const _TajweedLegend();
+
+  static const Map<String, Color> _items = <String, Color>{
+    'مد': Color(0xFFD9822B),
+    'غنة': Color(0xFF00897B),
+    'قلقة': Color(0xFF2E7D32),
+    'إخفاء': Color(0xFF1E88E5),
+    'إدغام': Color(0xFF8E24AA),
+    'إقلاب': Color(0xFFC62828),
+    'همزة وصل': Color(0xFF9AA0A6),
+  };
+
+  @override
+  Widget build(BuildContext context) => Wrap(
+    spacing: 10,
+    runSpacing: 4,
+    alignment: WrapAlignment.center,
+    children: [
+      for (final entry in _items.entries)
+        Text(
+          entry.key,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.bold,
+            color: entry.value,
+          ),
+        ),
+    ],
   );
 }
