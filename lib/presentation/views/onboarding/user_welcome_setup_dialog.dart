@@ -247,7 +247,7 @@ class _UserWelcomeSetupDialogState extends State<UserWelcomeSetupDialog> {
                   const SizedBox(height: 12),
                   Text(
                     (parseAge(_age.text) ?? 15) < 15
-                        ? 'ستفتح واجهة بستان القرآن للأطفال'
+                        ? 'ستفتح واجهة واحة القرآن للأطفال'
                         : 'ستفتح واجهة الحفظ للكبار',
                     style: const TextStyle(color: AdultColors.primaryGreen),
                   ),
