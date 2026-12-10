@@ -418,7 +418,13 @@ class _BottomBar extends StatelessWidget {
                 ),
               ),
               icon: const Icon(Icons.park, size: 18),
-              label: const Text('الحديقة'),
+              label: const Flexible(
+                child: Text(
+                  'الحديقة',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AdultColors.primaryGreen,
                 minimumSize: const Size(0, 46),
@@ -435,7 +441,14 @@ class _BottomBar extends StatelessWidget {
                 ),
               ),
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: Text('كمّل ${AppConstants.getSurah(surah).nameArabic}'),
+              label: Flexible(
+                child: Text(
+                  'كمّل ${AppConstants.getSurah(surah).nameArabic}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  textAlign: TextAlign.center,
+                ),
+              ),
               style: FilledButton.styleFrom(
                 backgroundColor: AdultColors.goldAccent,
                 foregroundColor: const Color(0xFF3A2C07),
