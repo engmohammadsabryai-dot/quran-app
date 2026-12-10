@@ -322,14 +322,14 @@ class KidsGardenData {
       unlockedItems:
           ((json['unlockedItems'] as Map?)?.cast<String, dynamic>() ??
                   <String, dynamic>{})
-              .map((key, value) => MapEntry<String, int>((value as num).toInt())),
+              .map((key, value) => MapEntry<String, int>(key, (value as num).toInt())),
       words: ((json['words'] as List?) ?? const <dynamic>[])
           .map((e) => SavedWord.fromJson(Map<String, dynamic>.from(e as Map)))
           .toList(),
       activity:
           ((json['activity'] as Map?)?.cast<String, dynamic>() ??
                   <String, dynamic>{})
-              .map((key, value) => MapEntry<String, int>((value as num).toInt())),
+              .map((key, value) => MapEntry<String, int>(key, (value as num).toInt())),
     );
   }
 }
