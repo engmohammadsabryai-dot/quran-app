@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/audio/hybrid_audio_player_service.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../blocs/audio/audio_cubit.dart';
+import 'audio_sources_dialog.dart';
 
 class AudioSettingsSheet extends StatelessWidget {
   const AudioSettingsSheet({super.key});
@@ -131,6 +132,14 @@ class AudioSettingsSheet extends StatelessWidget {
               value: state.autoDownload,
               onChanged: (value) =>
                   audio.setRepetitionSettings(autoDownload: value),
+            ),
+            Align(
+              alignment: AlignmentDirectional.centerStart,
+              child: TextButton.icon(
+                onPressed: () => AudioSourcesDialog.show(context),
+                icon: const Icon(Icons.library_music_outlined, size: 18),
+                label: const Text('مصادر التلاوات'),
+              ),
             ),
             FilledButton(
               onPressed: () => Navigator.pop(context),
