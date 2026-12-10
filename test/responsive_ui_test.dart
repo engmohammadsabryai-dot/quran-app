@@ -20,6 +20,8 @@ import 'package:quran_memorization_engine/presentation/blocs/profile/profile_blo
 import 'package:quran_memorization_engine/presentation/blocs/plan/plan_bloc.dart';
 import 'package:quran_memorization_engine/presentation/blocs/plan/plan_event.dart';
 import 'package:quran_memorization_engine/presentation/blocs/kids/kids_garden_cubit.dart';
+import 'package:quran_memorization_engine/presentation/blocs/kids/kids_journey_cubit.dart';
+import 'package:quran_memorization_engine/data/datasources/local/kids_garden_data.dart';
 import 'package:quran_memorization_engine/presentation/blocs/mutashabihat/mutashabihat_cubit.dart';
 import 'package:quran_memorization_engine/presentation/blocs/audio/audio_cubit.dart';
 import 'package:quran_memorization_engine/presentation/views/adult/adult_classical_home_view.dart';
@@ -50,6 +52,9 @@ class _Fixture {
     taskRepository: TaskRepositoryImpl(db: db),
   );
   late final garden = KidsGardenCubit(db: db);
+  late final journey = KidsJourneyCubit(
+    repository: KidsGardenRepository(database: db),
+  );
   late final matches = MutashabihatCubit(
     repository: MutashabihatRepositoryImpl(db: db),
   );
@@ -61,6 +66,7 @@ class _Fixture {
             BlocProvider.value(value: profiles),
             BlocProvider.value(value: plans),
             BlocProvider.value(value: garden),
+            BlocProvider.value(value: journey),
             BlocProvider.value(value: matches),
             BlocProvider.value(value: audio),
           ],
@@ -87,6 +93,7 @@ class _Fixture {
     await profiles.close();
     await plans.close();
     await garden.close();
+    await journey.close();
     await matches.close();
     await audio.close();
     await service.dispose();
@@ -248,6 +255,7 @@ void main() {
       final child = f.db.profiles[1];
       await f.db.switchActiveProfile(child.userId);
       f.garden.bindProfile(child);
+      f.journey.bindProfile(child.userId);
       f.plans.add(LoadPlanForUserEvent(child.userId));
       await tester.pumpWidget(
         f.host(const KidsInteractiveHomeView(), scale: 1.4),
@@ -270,6 +278,10 @@ void main() {
   testWidgets(
     'Original Mushaf page maps taps across surahs and renders highlighted verses',
     (tester) async {
+      if (!File('assets/mushaf/604.svg').existsSync()) {
+        // The original page artwork is not committed to the repository.
+        return;
+      }
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
