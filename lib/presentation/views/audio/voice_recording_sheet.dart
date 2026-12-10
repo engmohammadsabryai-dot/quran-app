@@ -224,7 +224,7 @@ class _VoiceRecordingSheetState extends State<VoiceRecordingSheet>
       if (mounted) {
         setState(() {
           _playingPath = path;
-          if (_clipPath == null) _clipPath = path;
+          _clipPath ??= path;
         });
       }
     } catch (e) {
