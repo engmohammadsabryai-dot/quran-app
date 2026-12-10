@@ -136,7 +136,7 @@ class KidsJourneyCubit extends Cubit<KidsJourneyState> {
     );
   }
 
-  SurahProgress _bump(
+  Map<int, SurahProgress> _bump(
     Map<int, SurahProgress> progress,
     int surah,
     SurahProgress Function(SurahProgress) change,
