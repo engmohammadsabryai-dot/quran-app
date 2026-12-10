@@ -48,6 +48,8 @@ jobs:
         run: |
           set -euo pipefail
           if find assets/audio -name '*.wav' | grep -q .; then
+            sudo apt-get update -qq
+            sudo apt-get install -y -qq ffmpeg
             while IFS= read -r f; do
               ffmpeg -hide_banner -loglevel error -y -i "$f" -ac 1 -c:a aac -b:a 48k -movflags +faststart "${f%.wav}.m4a"
               rm "$f"
