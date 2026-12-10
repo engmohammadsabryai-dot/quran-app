@@ -57,6 +57,20 @@ jobs:
             sed -i 's/\.wav/.m4a/g' lib/core/audio/hybrid_audio_player_service.dart
           fi
           du -sh assets/audio
+      # Coloured tajweed markup (6236 verses, ~4 MB) is fetched at build time
+      # rather than committed: it is third-party data under the Quran
+      # Foundation's API terms. Without it the mushaf view shows plain text.
+      - name: Bundle the coloured tajweed text
+        run: |
+          set -euo pipefail
+          mkdir -p assets/data
+          if [ ! -s assets/data/tajweed.json ]; then
+            curl -sSfL --retry 3 --max-time 120 \
+              'https://api.quran.com/api/v4/quran/verses/uthmani_tajweed' \
+              -o /tmp/tajweed_raw.json
+            python3 -c "import json;d=json.load(open('/tmp/tajweed_raw.json'));json.dump({v['verse_key']:v['text_uthmani_tajweed'] for v in d['verses']},open('assets/data/tajweed.json','w'),ensure_ascii=False,separators=(',',':'))"
+          fi
+          ls -l assets/data/tajweed.json
       - run: flutter pub get
       - run: flutter analyze
       # The mushaf page/verse hit-region dataset is not in the repo, so two
