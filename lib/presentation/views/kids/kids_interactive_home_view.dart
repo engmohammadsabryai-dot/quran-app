@@ -566,23 +566,19 @@ class _BottomBar extends StatelessWidget {
       child: Row(
         children: [
           Expanded(
+            flex: 2,
             child: OutlinedButton.icon(
               onPressed: onGarden,
               icon: const Icon(Icons.park_rounded, size: 19),
-              label: const Flexible(
-                child: Text(
-                  'الحديقة',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+              label: const Text(
+                'الحديقة',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AdultColors.primaryGreen,
                 minimumSize: const Size(0, 52),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
               ),
             ),
           ),
@@ -592,21 +588,16 @@ class _BottomBar extends StatelessWidget {
             child: FilledButton.icon(
               onPressed: onContinue,
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
-              label: Flexible(
-                child: Text(
-                  'كمّل $name',
-                  maxLines: 1,
-                  overflow: TextOverflow.ellipsis,
-                ),
+              label: Text(
+                'كمّل $name',
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: const TextStyle(fontSize: 15, fontWeight: FontWeight.w800),
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: AdultColors.goldAccent,
                 foregroundColor: const Color(0xFF3A2C07),
                 minimumSize: const Size(0, 52),
-                textStyle: const TextStyle(
-                  fontSize: 15,
-                  fontWeight: FontWeight.w800,
-                ),
               ),
             ),
           ),
