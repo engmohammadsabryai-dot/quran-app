@@ -84,6 +84,11 @@ jobs:
           ls -l assets/data/tajweed.json
       # The 604 Madani mushaf pages are NOT bundled in the light APK: they are
       # compressed into one archive that the app downloads once and keeps.
+      # Ibn Kathir's tafsir is fetched from Arabic Wikisource (CC BY-SA 4.0) at
+      # build time and shipped compressed inside the app. The step fails the
+      # build when the text is not complete enough to stand behind.
+      - name: Bundle the tafsir from Wikisource
+        run: python3 tools/fetch_tafsir_ibn_kathir.py
       - name: Prepare the mushaf pages download
         run: |
           set -euo pipefail

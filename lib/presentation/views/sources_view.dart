@@ -71,6 +71,16 @@ class SourcesView extends StatelessWidget {
               ],
             ),
             _SourceCard(
+              title: 'التفسير',
+              rows: <_SourceRow>[
+                _SourceRow(
+                  'تفسير القرآن العظيم — الحافظ ابن كثير (ت ٧٧٤هـ)',
+                  'النص من ويكي مصدر (ar.wikisource.org) — رخصة CC BY-SA 4.0، '
+                      'مدمج داخل التطبيق ويعمل أوفلاين.',
+                ),
+              ],
+            ),
+            _SourceCard(
               title: 'الخصوصية',
               rows: <_SourceRow>[
                 _SourceRow(

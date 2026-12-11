@@ -46,3 +46,6 @@ artifacts/
 # External raw reference datasets
 mushaf/
 *.zip
+
+# tafsir wikitext fetched at build time
+.tafsir-cache/

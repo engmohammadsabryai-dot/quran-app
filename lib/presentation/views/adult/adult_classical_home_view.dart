@@ -29,6 +29,7 @@ import 'widgets/prayer_splitter_widget.dart';
 import 'widgets/quran_range_selector_widget.dart';
 import 'widgets/quran_search_dialog.dart';
 import 'widgets/repetition_controller_card.dart';
+import 'widgets/tafsir_sheet.dart';
 
 class _ListeningOptionsCard extends StatelessWidget {
   final bool followAudio;
@@ -216,6 +217,13 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
       case _HomeAction.bookmarks:
         _openBookmarks();
         return;
+      case _HomeAction.tafsir:
+        TafsirSheet.show(
+          context,
+          surahNumber: _surah,
+          ayahNumber: _from,
+        );
+        return;
       case _HomeAction.record:
         VoiceRecordingSheet.show(context);
         return;
@@ -336,6 +344,14 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
               child: _MenuRow(
                 icon: Icons.bookmarks_outlined,
                 label: 'العلامات',
+              ),
+            ),
+            PopupMenuItem<_HomeAction>(
+              key: const ValueKey('menu-tafsir'),
+              value: _HomeAction.tafsir,
+              child: _MenuRow(
+                icon: Icons.menu_book_outlined,
+                label: 'تفسير الآية',
               ),
             ),
             PopupMenuItem<_HomeAction>(
@@ -652,7 +668,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
   );
 }
 
-enum _HomeAction { search, bookmarks, record, sources, about }
+enum _HomeAction { search, bookmarks, tafsir, record, sources, about }
 
 class _MenuRow extends StatelessWidget {
   final IconData icon;
