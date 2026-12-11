@@ -5,12 +5,14 @@ import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/datasources/local/kids_garden_data.dart';
 import '../../blocs/kids/kids_journey_cubit.dart';
+import 'kids_games_hub_view.dart';
 import 'kids_garden_view.dart';
+import 'kids_gift_sheet.dart';
 import 'kids_hero_setup_view.dart';
 import 'kids_surah_session_view.dart';
 
-/// The kids home: the journey map with the three juz gates, the child's hero
-/// standing on the surah they are working on, and the way into the garden.
+/// The kids home: one clear path — memorise from the page, earn stars, open
+/// the garden — with three big entries and the juz journey underneath.
 class KidsInteractiveHomeView extends StatelessWidget {
   final VoidCallback? onSwitchProfile;
   const KidsInteractiveHomeView({super.key, this.onSwitchProfile});
@@ -34,30 +36,67 @@ class KidsInteractiveHomeView extends StatelessWidget {
         if (state.needsSetup) {
           return KidsHeroSetupView(onSwitchProfile: onSwitchProfile);
         }
+        final surah = state.currentSurah;
         return Scaffold(
           backgroundColor: AdultColors.parchmentBackground,
           body: SafeArea(
             child: Column(
               children: [
                 _Header(state: state, onSwitchProfile: onSwitchProfile),
-                _JourneyProgress(state: state),
                 Expanded(
                   child: ListView(
-                    padding: const EdgeInsets.fromLTRB(16, 8, 16, 16),
+                    padding: const EdgeInsets.fromLTRB(16, 0, 16, 12),
                     children: [
+                      _ProgressLine(state: state),
+                      const SizedBox(height: 10),
+                      const _PathStrip(),
+                      const SizedBox(height: 12),
+                      _Entries(
+                        surah: surah,
+                        onMemorise: () => _openSession(context, surah),
+                        onGames: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const KidsGamesHubView(),
+                          ),
+                        ),
+                        onGarden: () => Navigator.of(context).push(
+                          MaterialPageRoute<void>(
+                            builder: (_) => const KidsGardenView(),
+                          ),
+                        ),
+                      ),
+                      const SizedBox(height: 14),
                       for (final gate in KidsJourney.gates)
-                        _GateCard(gate: gate, state: state),
-                      const SizedBox(height: 8),
-                      _SavedWordsCard(state: state),
+                        _GateCard(
+                          gate: gate,
+                          state: state,
+                          onSurah: (s) => _openSession(context, s),
+                        ),
                     ],
                   ),
                 ),
-                _BottomBar(state: state),
+                _BottomBar(
+                  surah: surah,
+                  onGarden: () => Navigator.of(context).push(
+                    MaterialPageRoute<void>(
+                      builder: (_) => const KidsGardenView(),
+                    ),
+                  ),
+                  onContinue: () => _openSession(context, surah),
+                ),
               ],
             ),
           ),
         );
       },
+    );
+  }
+
+  void _openSession(BuildContext context, int surah) {
+    Navigator.of(context).push(
+      MaterialPageRoute<void>(
+        builder: (_) => KidsSurahSessionView(surahNumber: surah),
+      ),
     );
   }
 }
@@ -71,7 +110,7 @@ class _Header extends StatelessWidget {
   Widget build(BuildContext context) {
     final child = state.child;
     return Padding(
-      padding: const EdgeInsets.fromLTRB(16, 10, 16, 6),
+      padding: const EdgeInsets.fromLTRB(16, 10, 16, 8),
       child: Row(
         children: [
           InkWell(
@@ -85,13 +124,24 @@ class _Header extends StatelessWidget {
           ),
           const SizedBox(width: 10),
           Expanded(
-            child: Text(
-              'رحلة ${child?.name ?? ''}',
-              style: const TextStyle(
-                fontSize: 16,
-                fontWeight: FontWeight.w900,
-                color: AdultColors.primaryGreen,
-              ),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  'رحلة ${child?.name ?? ''}',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontSize: 16,
+                    fontWeight: FontWeight.w900,
+                    color: AdultColors.primaryGreen,
+                  ),
+                ),
+                const Text(
+                  'الجزء الثلاثون',
+                  style: TextStyle(fontSize: 11, color: Color(0xFF6B7A71)),
+                ),
+              ],
             ),
           ),
           _Pill(icon: Icons.star_rounded, text: '${state.stars}'),
@@ -117,6 +167,7 @@ class _Pill extends StatelessWidget {
       border: Border.all(color: const Color(0xFFE6DCC2)),
     ),
     child: Row(
+      mainAxisSize: MainAxisSize.min,
       children: [
         Icon(icon, size: 15, color: AdultColors.goldAccent),
         const SizedBox(width: 4),
@@ -133,9 +184,9 @@ class _Pill extends StatelessWidget {
   );
 }
 
-class _JourneyProgress extends StatelessWidget {
+class _ProgressLine extends StatelessWidget {
   final KidsJourneyState state;
-  const _JourneyProgress({required this.state});
+  const _ProgressLine({required this.state});
 
   @override
   Widget build(BuildContext context) {
@@ -147,42 +198,190 @@ class _JourneyProgress extends StatelessWidget {
         if (state.progressFor(s).stars > 0) done += 1;
       }
     }
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 16),
-      child: Row(
-        children: [
-          Expanded(
-            child: ClipRRect(
-              borderRadius: BorderRadius.circular(999),
-              child: LinearProgressIndicator(
-                value: total == 0 ? 0 : done / total,
-                minHeight: 8,
-                backgroundColor: const Color(0xFFE8E0CB),
-                valueColor: const AlwaysStoppedAnimation<Color>(
-                  AdultColors.goldAccent,
-                ),
-              ),
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        Text(
+          'خلّصت $done من $total سورة',
+          style: const TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            color: AdultColors.primaryGreen,
+          ),
+        ),
+        const SizedBox(height: 6),
+        ClipRRect(
+          borderRadius: BorderRadius.circular(999),
+          child: LinearProgressIndicator(
+            value: total == 0 ? 0 : done / total,
+            minHeight: 8,
+            backgroundColor: const Color(0xFFE8E0CB),
+            valueColor: const AlwaysStoppedAnimation<Color>(
+              AdultColors.goldAccent,
             ),
           ),
-          const SizedBox(width: 10),
-          Text(
-            '$done من $total سورة',
-            style: const TextStyle(
-              fontSize: 11,
-              fontWeight: FontWeight.w800,
-              color: AdultColors.primaryGreen,
-            ),
-          ),
-        ],
-      ),
+        ),
+      ],
     );
   }
+}
+
+class _PathStrip extends StatelessWidget {
+  const _PathStrip();
+
+  @override
+  Widget build(BuildContext context) {
+    Widget step(String number, String label) => Container(
+      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 6),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(999),
+        border: Border.all(color: const Color(0xFFE6DCC2)),
+      ),
+      child: Text(
+        '$number $label',
+        style: const TextStyle(
+          fontSize: 11,
+          fontWeight: FontWeight.w700,
+          color: Color(0xFF4A5D52),
+        ),
+      ),
+    );
+    return Wrap(
+      spacing: 6,
+      runSpacing: 6,
+      crossAxisAlignment: WrapCrossAlignment.center,
+      children: [
+        step('١', 'احفظ من الصفحة'),
+        const Icon(Icons.arrow_back, size: 12, color: Color(0xFFB9AE90)),
+        step('٢', 'اجمع نجوم'),
+        const Icon(Icons.arrow_back, size: 12, color: Color(0xFFB9AE90)),
+        step('٣', 'افتح الحديقة'),
+      ],
+    );
+  }
+}
+
+class _Entries extends StatelessWidget {
+  final int surah;
+  final VoidCallback onMemorise;
+  final VoidCallback onGames;
+  final VoidCallback onGarden;
+  const _Entries({
+    required this.surah,
+    required this.onMemorise,
+    required this.onGames,
+    required this.onGarden,
+  });
+
+  @override
+  Widget build(BuildContext context) {
+    final name = AppConstants.getSurah(surah).nameArabic;
+    return Row(
+      children: [
+        Expanded(
+          child: _EntryTile(
+            label: 'التحفيظ',
+            sub: 'كمّل $name',
+            icon: Icons.menu_book_rounded,
+            colors: const [Color(0xFF1E7E4E), Color(0xFF1B4D3E)],
+            onTap: onMemorise,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _EntryTile(
+            label: 'الألعاب',
+            sub: 'لعبتين',
+            icon: Icons.sports_esports_rounded,
+            colors: const [Color(0xFF9D4EDD), Color(0xFF7B2CBF)],
+            onTap: onGames,
+          ),
+        ),
+        const SizedBox(width: 8),
+        Expanded(
+          child: _EntryTile(
+            label: 'الحديقة',
+            sub: 'بالنجوم',
+            icon: Icons.park_rounded,
+            colors: const [Color(0xFFFFB43A), Color(0xFFFF9E00)],
+            onTap: onGarden,
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+class _EntryTile extends StatelessWidget {
+  final String label;
+  final String sub;
+  final IconData icon;
+  final List<Color> colors;
+  final VoidCallback onTap;
+  const _EntryTile({
+    required this.label,
+    required this.sub,
+    required this.icon,
+    required this.colors,
+    required this.onTap,
+  });
+
+  @override
+  Widget build(BuildContext context) => Material(
+    color: Colors.transparent,
+    child: InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(18),
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 104),
+        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 12),
+        decoration: BoxDecoration(
+          gradient: LinearGradient(
+            begin: Alignment.topRight,
+            end: Alignment.bottomLeft,
+            colors: colors,
+          ),
+          borderRadius: BorderRadius.circular(18),
+        ),
+        child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
+          children: [
+            Icon(icon, color: Colors.white, size: 24),
+            const SizedBox(height: 6),
+            Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                fontSize: 15,
+                fontWeight: FontWeight.w800,
+                color: Colors.white,
+              ),
+            ),
+            const SizedBox(height: 2),
+            Text(
+              sub,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(fontSize: 11, color: Colors.white70),
+            ),
+          ],
+        ),
+      ),
+    ),
+  );
 }
 
 class _GateCard extends StatelessWidget {
   final JourneyGate gate;
   final KidsJourneyState state;
-  const _GateCard({required this.gate, required this.state});
+  final void Function(int surah) onSurah;
+  const _GateCard({
+    required this.gate,
+    required this.state,
+    required this.onSurah,
+  });
 
   @override
   Widget build(BuildContext context) {
@@ -209,8 +408,8 @@ class _GateCard extends StatelessWidget {
             child: Row(
               children: [
                 Icon(
-                  unlocked ? Icons.park : Icons.lock_outline,
-                  size: 22,
+                  unlocked ? Icons.lock_open_rounded : Icons.lock_outline,
+                  size: 20,
                   color: unlocked
                       ? AdultColors.primaryGreen
                       : const Color(0xFF9AA79F),
@@ -259,6 +458,7 @@ class _GateCard extends StatelessWidget {
                       surah: surah,
                       progress: state.progressFor(surah),
                       isCurrent: surah == current,
+                      onTap: () => onSurah(surah),
                     ),
                 ],
               ),
@@ -273,10 +473,12 @@ class _SurahChip extends StatelessWidget {
   final int surah;
   final SurahProgress progress;
   final bool isCurrent;
+  final VoidCallback onTap;
   const _SurahChip({
     required this.surah,
     required this.progress,
     required this.isCurrent,
+    required this.onTap,
   });
 
   @override
@@ -285,11 +487,7 @@ class _SurahChip extends StatelessWidget {
     final done = progress.stars > 0;
     return InkWell(
       borderRadius: BorderRadius.circular(14),
-      onTap: () => Navigator.of(context).push(
-        MaterialPageRoute<void>(
-          builder: (_) => KidsSurahSessionView(surahNumber: surah),
-        ),
-      ),
+      onTap: onTap,
       child: Container(
         width: 104,
         padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 8),
@@ -346,62 +544,19 @@ class _SurahChip extends StatelessWidget {
   }
 }
 
-class _SavedWordsCard extends StatelessWidget {
-  final KidsJourneyState state;
-  const _SavedWordsCard({required this.state});
-
-  @override
-  Widget build(BuildContext context) {
-    if (state.data.words.isEmpty) return const SizedBox.shrink();
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: Colors.white,
-        borderRadius: BorderRadius.circular(16),
-        border: Border.all(color: const Color(0xFFE6DCC2)),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
-            children: [
-              const Icon(
-                Icons.menu_book_rounded,
-                size: 18,
-                color: AdultColors.primaryGreen,
-              ),
-              const SizedBox(width: 6),
-              Text(
-                'كلماتي (${state.data.words.length})',
-                style: const TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.w900,
-                  color: AdultColors.primaryGreen,
-                ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 6),
-          Text(
-            state.data.words
-                .take(4)
-                .map((w) => w.word)
-                .join(' · '),
-            style: const TextStyle(fontSize: 12, color: Color(0xFF6B7A71)),
-          ),
-        ],
-      ),
-    );
-  }
-}
-
 class _BottomBar extends StatelessWidget {
-  final KidsJourneyState state;
-  const _BottomBar({required this.state});
+  final int surah;
+  final VoidCallback onGarden;
+  final VoidCallback onContinue;
+  const _BottomBar({
+    required this.surah,
+    required this.onGarden,
+    required this.onContinue,
+  });
 
   @override
   Widget build(BuildContext context) {
-    final surah = state.currentSurah;
+    final name = AppConstants.getSurah(surah).nameArabic;
     return Container(
       padding: const EdgeInsets.fromLTRB(16, 10, 16, 16),
       decoration: const BoxDecoration(
@@ -412,12 +567,8 @@ class _BottomBar extends StatelessWidget {
         children: [
           Expanded(
             child: OutlinedButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => const KidsGardenView(),
-                ),
-              ),
-              icon: const Icon(Icons.park, size: 18),
+              onPressed: onGarden,
+              icon: const Icon(Icons.park_rounded, size: 19),
               label: const Flexible(
                 child: Text(
                   'الحديقة',
@@ -427,7 +578,11 @@ class _BottomBar extends StatelessWidget {
               ),
               style: OutlinedButton.styleFrom(
                 foregroundColor: AdultColors.primaryGreen,
-                minimumSize: const Size(0, 46),
+                minimumSize: const Size(0, 52),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
@@ -435,24 +590,23 @@ class _BottomBar extends StatelessWidget {
           Expanded(
             flex: 2,
             child: FilledButton.icon(
-              onPressed: () => Navigator.of(context).push(
-                MaterialPageRoute<void>(
-                  builder: (_) => KidsSurahSessionView(surahNumber: surah),
-                ),
-              ),
+              onPressed: onContinue,
               icon: const Icon(Icons.play_arrow_rounded, size: 20),
               label: Flexible(
                 child: Text(
-                  'كمّل ${AppConstants.getSurah(surah).nameArabic}',
+                  'كمّل $name',
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  textAlign: TextAlign.center,
                 ),
               ),
               style: FilledButton.styleFrom(
                 backgroundColor: AdultColors.goldAccent,
                 foregroundColor: const Color(0xFF3A2C07),
-                minimumSize: const Size(0, 46),
+                minimumSize: const Size(0, 52),
+                textStyle: const TextStyle(
+                  fontSize: 15,
+                  fontWeight: FontWeight.w800,
+                ),
               ),
             ),
           ),
