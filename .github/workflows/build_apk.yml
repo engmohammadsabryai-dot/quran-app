@@ -71,6 +71,15 @@ jobs:
             python3 -c "import json;d=json.load(open('/tmp/tajweed_raw.json'));json.dump({v['verse_key']:v['text_uthmani_tajweed'] for v in d['verses']},open('assets/data/tajweed.json','w'),ensure_ascii=False,separators=(',',':'))"
           fi
           ls -l assets/data/tajweed.json
+      # The 604 Madani mushaf pages are fetched and compressed at build time
+      # instead of living in the repository (the PNG source is ~120 MB).
+      - name: Bundle the Madani mushaf pages
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --disable-pip-version-check pillow
+          python3 tools/fetch_mushaf_pages.py
+          du -sh assets/mushaf_pages
+          ls assets/mushaf_pages | head -3
       - run: flutter pub get
       - run: flutter analyze
       # The mushaf page/verse hit-region dataset is not in the repo, so two
