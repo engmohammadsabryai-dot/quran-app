@@ -71,15 +71,16 @@ jobs:
             python3 -c "import json;d=json.load(open('/tmp/tajweed_raw.json'));json.dump({v['verse_key']:v['text_uthmani_tajweed'] for v in d['verses']},open('assets/data/tajweed.json','w'),ensure_ascii=False,separators=(',',':'))"
           fi
           ls -l assets/data/tajweed.json
-      # The 604 Madani mushaf pages are fetched and compressed at build time
-      # instead of living in the repository (the PNG source is ~120 MB).
-      - name: Bundle the Madani mushaf pages
+      # The 604 Madani mushaf pages are NOT bundled in the light APK: they are
+      # compressed into one archive that the app downloads once and keeps.
+      - name: Prepare the mushaf pages download
         run: |
           set -euo pipefail
           python3 -m pip install --quiet --disable-pip-version-check pillow
-          python3 tools/fetch_mushaf_pages.py
-          du -sh assets/mushaf_pages
-          ls assets/mushaf_pages | head -3
+          MUSHAF_PAGES_OUT=/tmp/mushaf_pages python3 tools/fetch_mushaf_pages.py
+          du -sh /tmp/mushaf_pages
+          cd /tmp && zip -q -r mushaf-pages.zip mushaf_pages
+          ls -l /tmp/mushaf-pages.zip
       - run: flutter pub get
       - run: flutter analyze
       # The mushaf page/verse hit-region dataset is not in the repo, so two
@@ -125,5 +126,6 @@ jobs:
           gh release create apk-preview \
             build/app/outputs/flutter-apk/quran-app-v2-arm64.apk \
             build/app/outputs/flutter-apk/quran-app-v2-armv7.apk \
+            /tmp/mushaf-pages.zip \
             --title "واحة القرآن — نسخة إصدار تجريبية" \
             --notes "نسخة release موقّعة بمفتاح ثابت، بمعرّف حزمة com.sabry.quran.v2، فبتتثبت جنب أي نسخة قديمة من غير تعارض. arm64 لأغلب الأجهزة، armv7 للأجهزة الأقدم."
