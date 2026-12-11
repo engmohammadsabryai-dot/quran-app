@@ -137,7 +137,8 @@ class HybridAudioPlayerService {
     (r) => r.id == 'husary_murattal',
   );
   int _intervalDelaySeconds = 2;
-  bool _autoDownloadEnabled = false;
+  // Cache every ayah that plays so the app works offline afterwards.
+  bool _autoDownloadEnabled = true;
   List<AyahPlaybackItem> _queue = [];
   List<AyahPlaybackItem> _requestedQueue = [];
   final BehaviorSubject<PlaybackProgressState> _progressSubject =
