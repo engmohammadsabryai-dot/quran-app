@@ -191,31 +191,34 @@ class _TajweedText extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            Text.rich(
+            // السطر يبدأ من اليمين: الآية الأولى في أقصى اليمين واللي بعدها
+            // على شمالها. الـWrap بيحترم اتجاه RTL، بخلاف ترتيب الـWidgetSpan
+            // جوه فقرة نصية كان بيرصّ الآيات من الشمال لليمين.
+            Directionality(
               textDirection: TextDirection.rtl,
-              textAlign: TextAlign.center,
-              TextSpan(
-                children: <InlineSpan>[
+              child: Wrap(
+                alignment: WrapAlignment.center,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 2,
+                runSpacing: 4,
+                children: [
                   for (final entry in ayahs)
-                    WidgetSpan(
-                      alignment: PlaceholderAlignment.middle,
-                      child: GestureDetector(
-                        onTap: () => onTap(entry.$1, entry.$2),
-                        child: Text.rich(
-                          TextSpan(
-                            children: _ayahSpans(entry.$1, entry.$2),
-                          ),
-                          textDirection: TextDirection.rtl,
-                          textAlign: TextAlign.center,
-                          style: TextStyle(
-                            fontFamily: 'Amiri',
-                            fontSize: 23,
-                            height: 2.05,
-                            color: const Color(0xFF14201A),
-                            backgroundColor: entry.$2 == activePlayingAyah
-                                ? AdultColors.goldAccent.withValues(alpha: 0.3)
-                                : null,
-                          ),
+                    GestureDetector(
+                      onTap: () => onTap(entry.$1, entry.$2),
+                      child: Text.rich(
+                        TextSpan(
+                          children: _ayahSpans(entry.$1, entry.$2),
+                        ),
+                        textDirection: TextDirection.rtl,
+                        textAlign: TextAlign.center,
+                        style: TextStyle(
+                          fontFamily: 'Amiri',
+                          fontSize: 23,
+                          height: 2.05,
+                          color: const Color(0xFF14201A),
+                          backgroundColor: entry.$2 == activePlayingAyah
+                              ? AdultColors.goldAccent.withValues(alpha: 0.3)
+                              : null,
                         ),
                       ),
                     ),
