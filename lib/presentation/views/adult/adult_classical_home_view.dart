@@ -4,6 +4,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/audio/hybrid_audio_player_service.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/theme/app_theme.dart';
+import '../../../data/datasources/local/bookmark_store.dart';
 import '../../../data/datasources/local/quran_text_data.dart';
 import '../../../domain/models/daily_task.dart';
 import '../../blocs/audio/audio_cubit.dart';
@@ -18,6 +20,7 @@ import '../about_view.dart';
 import '../sources_view.dart';
 import '../profile/profile_switcher_sheet.dart';
 import 'widgets/analytics_dashboard_header.dart';
+import 'widgets/bookmarks_sheet.dart';
 import 'widgets/classical_tabular_tracker.dart';
 import 'widgets/delay_compensation_dialog.dart';
 import 'widgets/madani_mushaf_view_widget.dart';
@@ -139,6 +142,12 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
   StreamSubscription<PlaybackProgressState>? _audioSub;
 
   @override
+  void initState() {
+    super.initState();
+    unawaited(BookmarkStore.instance.init());
+  }
+
+  @override
   void didChangeDependencies() {
     super.didChangeDependencies();
     _audio = context.read<AudioCubit>();
@@ -204,6 +213,9 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
       case _HomeAction.search:
         _openSearch();
         return;
+      case _HomeAction.bookmarks:
+        _openBookmarks();
+        return;
       case _HomeAction.record:
         VoiceRecordingSheet.show(context);
         return;
@@ -242,6 +254,46 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
     );
   }
 
+  void _openBookmarks() {
+    BookmarksSheet.show(
+      context,
+      onSelect: (bookmark) {
+        final audio = context.read<AudioCubit>();
+        if (audio.state.reciter.riwayahId != 'hafs') {
+          audio.stop();
+          audio.setRepetitionSettings(
+            reciter: AppConstants.getRecitersForRiwayah('hafs').first,
+          );
+        }
+        setState(() {
+          _displayed = [];
+          _surah = bookmark.surahNumber;
+          _from = bookmark.ayahNumber;
+          _to = bookmark.ayahNumber;
+          _page = bookmark.page;
+        });
+      },
+    );
+  }
+
+  Future<void> _toggleBookmark() async {
+    final messenger = ScaffoldMessenger.of(context);
+    final added = await BookmarkStore.instance.toggle(
+      page: _page,
+      surahNumber: _surah,
+      ayahNumber: _from,
+    );
+    if (!mounted) return;
+    messenger.showSnackBar(
+      SnackBar(
+        content: Text(
+          added ? 'الصفحة اتحفظت في العلامات' : 'العلامة اتشالت',
+        ),
+        duration: const Duration(seconds: 2),
+      ),
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -251,6 +303,22 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
         overflow: TextOverflow.ellipsis,
       ),
       actions: [
+        ValueListenableBuilder<List<QuranBookmark>>(
+          valueListenable: BookmarkStore.instance.bookmarks,
+          builder: (context, _, __) {
+            final saved = BookmarkStore.instance.hasPage(_page);
+            return IconButton(
+              key: const ValueKey('bookmark-toggle'),
+              tooltip: saved ? 'شيل العلامة' : 'علّم الصفحة',
+              icon: Icon(
+                saved
+                    ? Icons.bookmark_rounded
+                    : Icons.bookmark_border_rounded,
+              ),
+              onPressed: _toggleBookmark,
+            );
+          },
+        ),
         PopupMenuButton<_HomeAction>(
           key: const ValueKey('home-menu-button'),
           tooltip: 'المزيد',
@@ -258,15 +326,26 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
           onSelected: _onMenuSelected,
           itemBuilder: (context) => const <PopupMenuEntry<_HomeAction>>[
             PopupMenuItem<_HomeAction>(
+              key: const ValueKey('menu-search'),
               value: _HomeAction.search,
               child: _MenuRow(icon: Icons.search_rounded, label: 'البحث في القرآن'),
             ),
             PopupMenuItem<_HomeAction>(
+              key: const ValueKey('menu-bookmarks'),
+              value: _HomeAction.bookmarks,
+              child: _MenuRow(
+                icon: Icons.bookmarks_outlined,
+                label: 'العلامات',
+              ),
+            ),
+            PopupMenuItem<_HomeAction>(
+              key: const ValueKey('menu-record'),
               value: _HomeAction.record,
               child: _MenuRow(icon: Icons.mic_none_rounded, label: 'سجّل تلاوتك'),
             ),
             PopupMenuDivider(),
             PopupMenuItem<_HomeAction>(
+              key: const ValueKey('menu-sources'),
               value: _HomeAction.sources,
               child: _MenuRow(
                 icon: Icons.info_outline_rounded,
@@ -274,6 +353,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
               ),
             ),
             PopupMenuItem<_HomeAction>(
+              key: const ValueKey('menu-about'),
               value: _HomeAction.about,
               child: _MenuRow(
                 icon: Icons.person_outline_rounded,
@@ -572,7 +652,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
   );
 }
 
-enum _HomeAction { search, record, sources, about }
+enum _HomeAction { search, bookmarks, record, sources, about }
 
 class _MenuRow extends StatelessWidget {
   final IconData icon;
