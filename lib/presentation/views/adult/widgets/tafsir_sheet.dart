@@ -2,10 +2,11 @@ import 'package:flutter/material.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import '../../../../core/constants/app_constants.dart';
+import '../../../../data/datasources/local/reader_prefs.dart';
 import '../../../../data/datasources/local/tafsir_store.dart';
 
-/// Ibn Kathir's commentary for one ayah, in a sheet that covers a little over
-/// half the screen and scrolls on its own.
+/// The commentary for one ayah in a sheet that covers a little over half the
+/// screen and scrolls on its own, with a switch between the two bundled books.
 class TafsirSheet extends StatefulWidget {
   const TafsirSheet({
     super.key,
@@ -35,31 +36,62 @@ class TafsirSheet extends StatefulWidget {
 }
 
 class _TafsirSheetState extends State<TafsirSheet> {
+  static const String _prefKey = 'tafsir_book';
+
+  TafsirBook _book = TafsirBook.ibnKathir;
   bool _loading = true;
 
   @override
   void initState() {
     super.initState();
-    TafsirStore.instance.ensureLoaded().whenComplete(() {
-      if (mounted) setState(() => _loading = false);
+    _restore();
+  }
+
+  Future<void> _restore() async {
+    await ReaderPrefs.instance.init();
+    final saved = ReaderPrefs.instance.get(_prefKey);
+    final book = TafsirBook.values.firstWhere(
+      (value) => value.name == saved,
+      orElse: () => TafsirBook.ibnKathir,
+    );
+    await TafsirStore.instance.load(book);
+    if (!mounted) return;
+    setState(() {
+      _book = book;
+      _loading = false;
     });
+  }
+
+  Future<void> _switch(TafsirBook book) async {
+    setState(() {
+      _book = book;
+      _loading = true;
+    });
+    await ReaderPrefs.instance.set(_prefKey, book.name);
+    await TafsirStore.instance.load(book);
+    if (!mounted) return;
+    setState(() => _loading = false);
   }
 
   @override
   Widget build(BuildContext context) {
     final store = TafsirStore.instance;
-    final text = store.textFor(widget.surahNumber, widget.ayahNumber);
+    final text = store.ayah(_book, widget.surahNumber, widget.ayahNumber);
+    final loaded = store.text(_book);
     final surah = AppConstants.getSurah(widget.surahNumber);
     final sourceUrl = Uri.parse(
-      'https://ar.wikisource.org/wiki/'
-      'تفسير_ابن_كثير/سورة_${surah.nameArabic}',
+      _book == TafsirBook.ibnKathir
+          ? 'https://ar.wikisource.org/wiki/'
+              'تفسير_ابن_كثير/سورة_${surah.nameArabic}'
+          : 'https://quran.ksu.edu.sa/tafseer/saadi/'
+              'sura${widget.surahNumber}-aya${widget.ayahNumber}.html',
     );
     return SizedBox(
-      height: MediaQuery.sizeOf(context).height * .55,
+      height: MediaQuery.sizeOf(context).height * .6,
       child: Column(
         children: [
           Padding(
-            padding: const EdgeInsets.fromLTRB(20, 14, 8, 6),
+            padding: const EdgeInsets.fromLTRB(20, 14, 8, 0),
             child: Row(
               children: [
                 Expanded(
@@ -67,7 +99,7 @@ class _TafsirSheetState extends State<TafsirSheet> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       const Text(
-                        'تفسير ابن كثير',
+                        'التفسير',
                         style: TextStyle(
                           fontSize: 20,
                           fontWeight: FontWeight.bold,
@@ -88,6 +120,22 @@ class _TafsirSheetState extends State<TafsirSheet> {
                   icon: const Icon(Icons.close),
                 ),
               ],
+            ),
+          ),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(16, 4, 16, 8),
+            child: SegmentedButton<TafsirBook>(
+              key: const ValueKey('tafsir-book-switch'),
+              showSelectedIcon: false,
+              segments: <ButtonSegment<TafsirBook>>[
+                for (final book in TafsirBook.values)
+                  ButtonSegment<TafsirBook>(
+                    value: book,
+                    label: Text(TafsirStore.labels[book]!),
+                  ),
+              ],
+              selected: <TafsirBook>{_book},
+              onSelectionChanged: (selection) => _switch(selection.first),
             ),
           ),
           const Divider(height: 1),
@@ -111,7 +159,9 @@ class _TafsirSheetState extends State<TafsirSheet> {
               children: [
                 Expanded(
                   child: Text(
-                    'المصدر: ويكي مصدر — رخصة ${store.license}',
+                    loaded == null
+                        ? 'التفسير مش مدمج في النسخة دي'
+                        : '${loaded.source} — ${loaded.license}',
                     style: const TextStyle(fontSize: 12),
                   ),
                 ),
