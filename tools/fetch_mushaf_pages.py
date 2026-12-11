@@ -20,8 +20,8 @@ BASE = (
 )
 OUT = 'assets/mushaf_pages'
 PAGES = 604
-MAX_WIDTH = 1080
-QUALITY = 80
+MAX_WIDTH = 900
+QUALITY = 68
 WORKERS = 8
 
 
