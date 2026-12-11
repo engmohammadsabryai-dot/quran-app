@@ -110,12 +110,27 @@ jobs:
             unzip -p "$f" AndroidManifest.xml | grep -a -c 'com.sabry.quran.v2' || true
             unzip -l "$f" 'META-INF/*.RSA'
           done
+      # The big AAB carries the 604 pages inside the app, so it works offline
+      # from the first second (the light APKs above download them instead).
+      - name: Build the AAB with the pages inside
+        env:
+          APP_ID: com.sabry.quran.v2
+        run: |
+          set -euo pipefail
+          python3 -m pip install --quiet --disable-pip-version-check pillow
+          MUSHAF_PAGES_OUT=assets/mushaf_pages python3 tools/fetch_mushaf_pages.py
+          du -sh assets/mushaf_pages
+          flutter build appbundle --release --dart-define=BUNDLE_PAGES=true
+          ls -l build/app/outputs/bundle/release/
+          cp build/app/outputs/bundle/release/app-release.aab quran-app-v2.aab
+          ls -l quran-app-v2.aab
       - uses: actions/upload-artifact@v4
         with:
           name: quran-app-release
           path: |
             build/app/outputs/flutter-apk/quran-app-v2-arm64.apk
             build/app/outputs/flutter-apk/quran-app-v2-armv7.apk
+            quran-app-v2.aab
           if-no-files-found: error
           retention-days: 14
       - name: Publish the release APKs as a downloadable release
@@ -126,6 +141,7 @@ jobs:
           gh release create apk-preview \
             build/app/outputs/flutter-apk/quran-app-v2-arm64.apk \
             build/app/outputs/flutter-apk/quran-app-v2-armv7.apk \
+            quran-app-v2.aab \
             /tmp/mushaf-pages.zip \
             --title "واحة القرآن — نسخة إصدار تجريبية" \
             --notes "نسخة release موقّعة بمفتاح ثابت، بمعرّف حزمة com.sabry.quran.v2، فبتتثبت جنب أي نسخة قديمة من غير تعارض. arm64 لأغلب الأجهزة، armv7 للأجهزة الأقدم."
