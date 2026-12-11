@@ -1,5 +1,8 @@
 import 'package:flutter/material.dart';
 
+import '../../../../data/datasources/local/mushaf_page_store.dart';
+import '../../mushaf_download_screen.dart';
+
 /// One page of the Madani mushaf as a bundled image.
 ///
 /// The 604 page images live in `assets/mushaf_pages/NNN.webp` and are fetched
@@ -7,24 +10,74 @@ import 'package:flutter/material.dart';
 class MushafPageImage extends StatelessWidget {
   final int pageNumber;
   final BoxFit fit;
-  const MushafPageImage({super.key, required this.pageNumber, this.fit = BoxFit.contain});
+
+  /// The big build ships the artwork inside the app; the light build downloads
+  /// it once and keeps it on the device.
+  static const bool bundled = bool.fromEnvironment('BUNDLE_PAGES');
+
+  const MushafPageImage({
+    super.key,
+    required this.pageNumber,
+    this.fit = BoxFit.contain,
+  });
 
   static String assetFor(int pageNumber) =>
       'assets/mushaf_pages/${pageNumber.toString().padLeft(3, '0')}.webp';
 
   @override
-  Widget build(BuildContext context) => Image.asset(
-    assetFor(pageNumber),
-    fit: fit,
-    filterQuality: FilterQuality.medium,
-    errorBuilder: (context, error, stack) => const Center(
-      child: Padding(
-        padding: EdgeInsets.all(16),
-        child: Text(
-          'صفحة المصحف غير متوفرة في هذه النسخة',
-          textAlign: TextAlign.center,
-          style: TextStyle(fontSize: 13, color: Color(0xFF6B7A71)),
-        ),
+  Widget build(BuildContext context) {
+    if (bundled) {
+      return Image.asset(
+        assetFor(pageNumber),
+        fit: fit,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (context, error, stack) =>
+            _MissingPage(pageNumber: pageNumber),
+      );
+    }
+    final store = MushafPageStore.instance;
+    final file = store.fileFor(pageNumber);
+    if (file != null && store.has(pageNumber)) {
+      return Image.file(
+        file,
+        fit: fit,
+        filterQuality: FilterQuality.medium,
+        errorBuilder: (context, error, stack) =>
+            _MissingPage(pageNumber: pageNumber),
+      );
+    }
+    return _MissingPage(pageNumber: pageNumber);
+  }
+}
+
+class _MissingPage extends StatelessWidget {
+  final int pageNumber;
+  const _MissingPage({required this.pageNumber});
+
+  @override
+  Widget build(BuildContext context) => Center(
+    child: Padding(
+      padding: const EdgeInsets.all(18),
+      child: Column(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          const Icon(Icons.download_for_offline_outlined, size: 34),
+          const SizedBox(height: 8),
+          Text(
+            'صفحة $pageNumber محتاجة تتحمّل أول مرة',
+            textAlign: TextAlign.center,
+            style: const TextStyle(fontSize: 13, color: Color(0xFF6B7A71)),
+          ),
+          const SizedBox(height: 10),
+          FilledButton(
+            onPressed: () => MushafDownloadScreen.show(context),
+            style: FilledButton.styleFrom(
+              backgroundColor: const Color(0xFF1B4D3E),
+              minimumSize: const Size(0, 44),
+            ),
+            child: const Text('تحميل المصحف'),
+          ),
+        ],
       ),
     ),
   );
