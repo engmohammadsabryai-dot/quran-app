@@ -119,9 +119,11 @@ jobs:
       # from the first second (the light APKs above download them instead).
       - name: Build the AAB with the pages inside
         env:
-          APP_ID: com.sabry.quran.v2
+          APP_ID: com.sabry.quran
         run: |
           set -euo pipefail
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
           python3 -m pip install --quiet --disable-pip-version-check pillow
           MUSHAF_PAGES_OUT=assets/mushaf_pages python3 tools/fetch_mushaf_pages.py
           du -sh assets/mushaf_pages

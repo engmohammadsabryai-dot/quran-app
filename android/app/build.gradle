@@ -27,7 +27,7 @@ if (flutterVersionName == null) {
 // each other instead of clashing with the installed copy.
 // APP_ID overrides the package id, which lets a second copy install alongside.
 def appIdOverride = System.getenv("APP_ID") ?: ""
-def appLabel = appIdOverride ? "مصحف الحفظ والورد (نسخة ٢)" : "مصحف الحفظ والورد"
+def appLabel = System.getenv("APP_LABEL") ?: "مصحف الحفظ والورد"
 
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')

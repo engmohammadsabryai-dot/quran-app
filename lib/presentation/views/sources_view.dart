@@ -46,6 +46,10 @@ class SourcesView extends StatelessWidget {
                   'مصحف المدينة (KFGQPC) — رواية حفص',
                   'نص عثماني، ٦٢٣٦ آية',
                 ),
+                _SourceRow(
+                  'بيانات السور والأجزاء',
+                  'مشروع Tanzil — رخصة CC-BY 3.0، tanzil.net',
+                ),
               ],
             ),
             _SourceCard(
@@ -61,8 +65,8 @@ class SourcesView extends StatelessWidget {
               title: 'صور صفحات المصحف',
               rows: <_SourceRow>[
                 _SourceRow(
-                  'مصحف المدينة V4 — ٦٠٤ صفحة',
-                  'KFGQPC، مضغوطة داخل التطبيق',
+                  'مصحف المدينة — النسخة الرقمية ١٤٤١، ٦٠٤ صفحة',
+                  'مجمع الملك فهد لطباعة المصحف الشريف، مضغوطة داخل التطبيق',
                 ),
               ],
             ),
