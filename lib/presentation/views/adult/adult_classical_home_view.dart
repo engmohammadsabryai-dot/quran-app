@@ -332,14 +332,14 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
           tooltip: 'المزيد',
           icon: const Icon(Icons.more_vert_rounded),
           onSelected: _onMenuSelected,
-          itemBuilder: (context) => <PopupMenuEntry<_HomeAction>>[
+          itemBuilder: (context) => const <PopupMenuEntry<_HomeAction>>[
             PopupMenuItem<_HomeAction>(
-              key: const ValueKey('menu-search'),
+              key: ValueKey('menu-search'),
               value: _HomeAction.search,
               child: _MenuRow(icon: Icons.search_rounded, label: 'البحث في القرآن'),
             ),
             PopupMenuItem<_HomeAction>(
-              key: const ValueKey('menu-bookmarks'),
+              key: ValueKey('menu-bookmarks'),
               value: _HomeAction.bookmarks,
               child: _MenuRow(
                 icon: Icons.bookmarks_outlined,
@@ -347,7 +347,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
               ),
             ),
             PopupMenuItem<_HomeAction>(
-              key: const ValueKey('menu-tafsir'),
+              key: ValueKey('menu-tafsir'),
               value: _HomeAction.tafsir,
               child: _MenuRow(
                 icon: Icons.menu_book_outlined,
@@ -355,13 +355,13 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
               ),
             ),
             PopupMenuItem<_HomeAction>(
-              key: const ValueKey('menu-record'),
+              key: ValueKey('menu-record'),
               value: _HomeAction.record,
               child: _MenuRow(icon: Icons.mic_none_rounded, label: 'سجّل تلاوتك'),
             ),
             PopupMenuDivider(),
             PopupMenuItem<_HomeAction>(
-              key: const ValueKey('menu-sources'),
+              key: ValueKey('menu-sources'),
               value: _HomeAction.sources,
               child: _MenuRow(
                 icon: Icons.info_outline_rounded,
@@ -369,7 +369,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
               ),
             ),
             PopupMenuItem<_HomeAction>(
-              key: const ValueKey('menu-about'),
+              key: ValueKey('menu-about'),
               value: _HomeAction.about,
               child: _MenuRow(
                 icon: Icons.person_outline_rounded,
