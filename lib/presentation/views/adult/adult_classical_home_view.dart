@@ -1,5 +1,8 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
+import '../../../core/audio/hybrid_audio_player_service.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../data/datasources/local/quran_text_data.dart';
 import '../../../domain/models/daily_task.dart';
@@ -11,6 +14,7 @@ import '../../blocs/plan/plan_state.dart';
 import '../audio/bottom_mini_player.dart';
 import '../audio/riwayah_listening_card.dart';
 import '../audio/voice_recording_sheet.dart';
+import '../sources_view.dart';
 import '../profile/profile_switcher_sheet.dart';
 import 'widgets/analytics_dashboard_header.dart';
 import 'widgets/classical_tabular_tracker.dart';
@@ -21,6 +25,85 @@ import 'widgets/prayer_splitter_widget.dart';
 import 'widgets/quran_range_selector_widget.dart';
 import 'widgets/quran_search_dialog.dart';
 import 'widgets/repetition_controller_card.dart';
+
+class _ListeningOptionsCard extends StatelessWidget {
+  final bool followAudio;
+  final ValueChanged<bool> onFollowAudioChanged;
+  final bool continuous;
+  final ValueChanged<bool> onContinuousChanged;
+  const _ListeningOptionsCard({
+    required this.followAudio,
+    required this.onFollowAudioChanged,
+    required this.continuous,
+    required this.onContinuousChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => Container(
+    margin: const EdgeInsets.fromLTRB(16, 8, 16, 4),
+    padding: const EdgeInsets.fromLTRB(12, 6, 12, 6),
+    decoration: BoxDecoration(
+      color: Colors.white,
+      borderRadius: BorderRadius.circular(14),
+      border: Border.all(color: const Color(0xFFE6DCC2)),
+    ),
+    child: Column(
+      children: [
+        _SwitchRow(
+          key: const ValueKey('follow-audio-switch'),
+          title: 'تتبّع الآية مع الصوت',
+          subtitle: 'الآية والصفحة بيتحركوا لوحدهم مع التلاوة',
+          value: followAudio,
+          onChanged: onFollowAudioChanged,
+        ),
+        const Divider(height: 1),
+        _SwitchRow(
+          key: const ValueKey('continuous-recitation-switch'),
+          title: 'تلاوة متتالية',
+          subtitle: 'يكمّل المصحف كله ويرجع للفاتحة',
+          value: continuous,
+          onChanged: onContinuousChanged,
+        ),
+      ],
+    ),
+  );
+}
+
+class _SwitchRow extends StatelessWidget {
+  final String title;
+  final String subtitle;
+  final bool value;
+  final ValueChanged<bool> onChanged;
+  const _SwitchRow({
+    super.key,
+    required this.title,
+    required this.subtitle,
+    required this.value,
+    required this.onChanged,
+  });
+
+  @override
+  Widget build(BuildContext context) => Row(
+    children: [
+      Expanded(
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            Text(
+              title,
+              style: const TextStyle(fontSize: 13, fontWeight: FontWeight.w800),
+            ),
+            Text(
+              subtitle,
+              style: const TextStyle(fontSize: 11, color: Color(0xFF6B7A71)),
+            ),
+          ],
+        ),
+      ),
+      Switch(value: value, onChanged: onChanged),
+    ],
+  );
+}
 
 class AdultClassicalHomeView extends StatefulWidget {
   final VoidCallback? onSwitchProfile;
@@ -49,6 +132,62 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
         ];
   String? _selectedId;
   bool _synced = false;
+  bool _followAudio = true;
+  String? _followedKey;
+  AudioCubit? _audio;
+  StreamSubscription<PlaybackProgressState>? _audioSub;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audio = context.read<AudioCubit>();
+    _audioSub ??= _audio!.stream.listen(_onAudioState);
+  }
+
+  @override
+  void dispose() {
+    _audioSub?.cancel();
+    super.dispose();
+  }
+
+  /// Keep the page and the highlighted ayah on whatever is being recited:
+  /// the ayah advances by itself and the page turns at the end of a page.
+  void _onAudioState(PlaybackProgressState audio) {
+    if (!mounted || !_followAudio) return;
+    final item = audio.currentItem;
+    if (item == null || item.isWholeSurah || !audio.isPlaying) return;
+    // Follow only a real move of the recitation: a manual selection must not be
+    // pulled back by a repeated state for the same ayah.
+    final key = '${item.surahNumber}:${item.ayahNumber}';
+    if (key == _followedKey) return;
+    _followedKey = key;
+    final page = QuranTextData.getAyahInfo(item.surahNumber, item.ayahNumber)
+        .pageNumber;
+    if (page == _page &&
+        item.surahNumber == _surah &&
+        item.ayahNumber == _from) {
+      return;
+    }
+    final segments = QuranTextData.getPageSegments(page);
+    final onPage = segments.where(
+      (p) =>
+          p.surahNumber == item.surahNumber &&
+          item.ayahNumber >= p.startAyah &&
+          item.ayahNumber <= p.endAyah,
+    );
+    setState(() {
+      _displayed = segments;
+      _page = page;
+      _surah = item.surahNumber;
+      if (onPage.isNotEmpty) {
+        _from = onPage.first.startAyah;
+        _to = onPage.first.endAyah;
+      } else {
+        _from = item.ayahNumber;
+        _to = item.ayahNumber;
+      }
+    });
+  }
   void _select(DailyTask task) {
     _displayed = [];
     _selectedId = task.taskId;
@@ -67,6 +206,14 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
         overflow: TextOverflow.ellipsis,
       ),
       actions: [
+        IconButton(
+          key: const ValueKey('sources-button'),
+          tooltip: 'المصادر والخصوصية',
+          icon: const Icon(Icons.info_outline_rounded),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const SourcesView()),
+          ),
+        ),
         IconButton(
           key: const ValueKey('record-voice-button'),
           tooltip: 'سجّل تلاوتك',
@@ -196,7 +343,15 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
                     ),
                     if (audio.reciter.riwayahId != 'hafs')
                       RiwayahListeningCard(surahNumber: _surah)
-                    else
+                    else ...[
+                      _ListeningOptionsCard(
+                        followAudio: _followAudio,
+                        onFollowAudioChanged: (value) =>
+                            setState(() => _followAudio = value),
+                        continuous: context.watch<AudioCubit>().continuous,
+                        onContinuousChanged: (value) =>
+                            context.read<AudioCubit>().setContinuous(value),
+                      ),
                       MadaniMushafViewWidget(
                         portions: _visible,
                         pageNumber: _page,
@@ -245,6 +400,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
                           }
                         },
                       ),
+                    ],
                     if (matches.isNotEmpty)
                       Card(
                         margin: const EdgeInsets.symmetric(
