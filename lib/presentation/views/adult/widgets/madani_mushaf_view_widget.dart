@@ -37,7 +37,9 @@ class _MadaniMushafViewWidgetState extends State<MadaniMushafViewWidget> {
   @override
   void initState() {
     super.initState();
-    TajweedTextData.ensureLoaded();
+    TajweedTextData.ensureLoaded().then((_) {
+      if (mounted) setState(() {});
+    });
   }
 
   List<MadaniPageInfo> get _portions => widget.portions.isNotEmpty
@@ -148,6 +150,12 @@ class _ModeChip extends StatelessWidget {
   );
 }
 
+List<InlineSpan> _ayahSpans(int surah, int ayah) {
+  final spans = TajweedTextData.spans(surah, ayah);
+  if (spans.isNotEmpty) return spans;
+  return <InlineSpan>[TextSpan(text: QuranTextData.getAyahText(surah, ayah))];
+}
+
 class _TajweedText extends StatelessWidget {
   final List<MadaniPageInfo> portions;
   final void Function(int surah, int ayah) onTap;
@@ -172,12 +180,20 @@ class _TajweedText extends StatelessWidget {
         borderRadius: BorderRadius.circular(10),
         border: Border.all(color: const Color(0xFFE7D9AE)),
       ),
-      child: SingleChildScrollView(
+      child: LayoutBuilder(
+        builder: (context, box) => SingleChildScrollView(
         padding: const EdgeInsets.fromLTRB(12, 12, 12, 12),
-        child: Column(
+        child: ConstrainedBox(
+          constraints: BoxConstraints(
+            minHeight: (box.maxHeight - 24).clamp(0, double.infinity),
+          ),
+          child: Column(
+          mainAxisAlignment: MainAxisAlignment.center,
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             Text.rich(
+              textDirection: TextDirection.rtl,
+              textAlign: TextAlign.center,
               TextSpan(
                 children: <InlineSpan>[
                   for (final entry in ayahs)
@@ -187,11 +203,10 @@ class _TajweedText extends StatelessWidget {
                         onTap: () => onTap(entry.$1, entry.$2),
                         child: Text.rich(
                           TextSpan(
-                            children: TajweedTextData.spans(
-                              entry.$1,
-                              entry.$2,
-                            ),
+                            children: _ayahSpans(entry.$1, entry.$2),
                           ),
+                          textDirection: TextDirection.rtl,
+                          textAlign: TextAlign.center,
                           style: TextStyle(
                             fontFamily: 'Amiri',
                             fontSize: 23,
@@ -210,6 +225,8 @@ class _TajweedText extends StatelessWidget {
             const SizedBox(height: 12),
             const TajweedLegend(),
           ],
+          ),
+        ),
         ),
       ),
     );
