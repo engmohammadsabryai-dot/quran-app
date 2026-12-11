@@ -408,7 +408,9 @@ void main() {
         f.host(const AdultClassicalHomeView(), scale: 1.4),
       );
       await _warm(tester);
-      await tester.tap(find.byKey(const ValueKey('quran-search-button')));
+      await tester.tap(find.byKey(const ValueKey('home-menu-button')));
+      await _warm(tester);
+      await tester.tap(find.text('البحث في القرآن'));
       await _warm(tester);
       expect(find.byType(QuranSearchDialog), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'نزلنا الذكر');

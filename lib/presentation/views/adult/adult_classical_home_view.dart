@@ -199,6 +199,49 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
     _page = QuranTextData.getAyahInfo(_surah, _from).pageNumber;
   }
 
+  void _onMenuSelected(_HomeAction action) {
+    switch (action) {
+      case _HomeAction.search:
+        _openSearch();
+        return;
+      case _HomeAction.record:
+        VoiceRecordingSheet.show(context);
+        return;
+      case _HomeAction.sources:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const SourcesView()),
+        );
+        return;
+      case _HomeAction.about:
+        Navigator.of(context).push(
+          MaterialPageRoute<void>(builder: (_) => const AboutView()),
+        );
+        return;
+    }
+  }
+
+  void _openSearch() {
+    QuranSearchDialog.show(
+      context,
+      onSelectVerse: (surahNumber, ayahNumber, pageNumber) {
+        final audio = context.read<AudioCubit>();
+        if (audio.state.reciter.riwayahId != 'hafs') {
+          audio.stop();
+          audio.setRepetitionSettings(
+            reciter: AppConstants.getRecitersForRiwayah('hafs').first,
+          );
+        }
+        setState(() {
+          _displayed = [];
+          _surah = surahNumber;
+          _from = ayahNumber;
+          _to = ayahNumber;
+          _page = QuranTextData.getAyahInfo(surahNumber, ayahNumber).pageNumber;
+        });
+      },
+    );
+  }
+
   @override
   Widget build(BuildContext context) => Scaffold(
     appBar: AppBar(
@@ -208,56 +251,36 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
         overflow: TextOverflow.ellipsis,
       ),
       actions: [
-        IconButton(
-          key: const ValueKey('sources-button'),
-          tooltip: 'المصادر والخصوصية',
-          icon: const Icon(Icons.info_outline_rounded),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const SourcesView()),
-          ),
-        ),
-        IconButton(
-          key: const ValueKey('about-button'),
-          tooltip: 'عن التطبيق',
-          icon: const Icon(Icons.person_outline_rounded),
-          onPressed: () => Navigator.of(context).push(
-            MaterialPageRoute<void>(builder: (_) => const AboutView()),
-          ),
-        ),
-        IconButton(
-          key: const ValueKey('record-voice-button'),
-          tooltip: 'سجّل تلاوتك',
-          icon: const Icon(Icons.mic_none_rounded),
-          onPressed: () => VoiceRecordingSheet.show(context),
-        ),
-        IconButton(
-          key: const ValueKey('quran-search-button'),
-          tooltip: 'البحث في القرآن الكريم',
-          icon: const Icon(Icons.search_rounded),
-          onPressed: () {
-            QuranSearchDialog.show(
-              context,
-              onSelectVerse: (surahNumber, ayahNumber, pageNumber) {
-                final audio = context.read<AudioCubit>();
-                if (audio.state.reciter.riwayahId != 'hafs') {
-                  audio.stop();
-                  audio.setRepetitionSettings(
-                    reciter: AppConstants.getRecitersForRiwayah('hafs').first,
-                  );
-                }
-                setState(() {
-                  _displayed = [];
-                  _surah = surahNumber;
-                  _from = ayahNumber;
-                  _to = ayahNumber;
-                  _page = QuranTextData.getAyahInfo(
-                    surahNumber,
-                    ayahNumber,
-                  ).pageNumber;
-                });
-              },
-            );
-          },
+        PopupMenuButton<_HomeAction>(
+          key: const ValueKey('home-menu-button'),
+          tooltip: 'المزيد',
+          icon: const Icon(Icons.more_vert_rounded),
+          onSelected: _onMenuSelected,
+          itemBuilder: (context) => const <PopupMenuEntry<_HomeAction>>[
+            PopupMenuItem<_HomeAction>(
+              value: _HomeAction.search,
+              child: _MenuRow(icon: Icons.search_rounded, label: 'البحث في القرآن'),
+            ),
+            PopupMenuItem<_HomeAction>(
+              value: _HomeAction.record,
+              child: _MenuRow(icon: Icons.mic_none_rounded, label: 'سجّل تلاوتك'),
+            ),
+            PopupMenuDivider(),
+            PopupMenuItem<_HomeAction>(
+              value: _HomeAction.sources,
+              child: _MenuRow(
+                icon: Icons.info_outline_rounded,
+                label: 'المصادر والخصوصية',
+              ),
+            ),
+            PopupMenuItem<_HomeAction>(
+              value: _HomeAction.about,
+              child: _MenuRow(
+                icon: Icons.person_outline_rounded,
+                label: 'عن التطبيق',
+              ),
+            ),
+          ],
         ),
 
         IconButton(
@@ -546,5 +569,23 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
         );
       },
     ),
+  );
+}
+
+enum _HomeAction { search, record, sources, about }
+
+class _MenuRow extends StatelessWidget {
+  final IconData icon;
+  final String label;
+  const _MenuRow({required this.icon, required this.label});
+
+  @override
+  Widget build(BuildContext context) => Row(
+    mainAxisSize: MainAxisSize.min,
+    children: [
+      Icon(icon, size: 20, color: AdultColors.primaryGreen),
+      const SizedBox(width: 12),
+      Text(label),
+    ],
   );
 }
