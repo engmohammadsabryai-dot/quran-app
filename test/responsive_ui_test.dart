@@ -265,7 +265,7 @@ void main() {
       await _capture(tester, 'kids-320');
       for (var i = 0; i < 4; i++) {
         await tester.drag(
-          find.byType(SingleChildScrollView).first,
+          find.byType(Scrollable).first,
           const Offset(0, -500),
         );
         await _warm(tester);
