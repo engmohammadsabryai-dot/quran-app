@@ -1,6 +1,9 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 
+import '../../../core/audio/hybrid_audio_player_service.dart';
 import '../../../core/constants/app_constants.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/datasources/local/quran_text_data.dart';
@@ -30,6 +33,33 @@ class _KidsSurahSessionViewState extends State<KidsSurahSessionView> {
   bool _playing = false;
   bool _showPageImage = true;
   late ReciterInfo _reciter;
+  AudioCubit? _audio;
+  StreamSubscription<PlaybackProgressState>? _audioSub;
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    _audio = context.read<AudioCubit>();
+    _audioSub ??= _audio!.stream.listen(_onAudioState);
+  }
+
+  /// Follow the recitation: the ayah on screen changes with the audio, and the
+  /// page turns by itself once the playing ayah moves to another page.
+  void _onAudioState(PlaybackProgressState audio) {
+    if (!mounted) return;
+    final item = audio.currentItem;
+    final playing = audio.isPlaying;
+    if (item == null || item.surahNumber != widget.surahNumber) {
+      if (playing != _playing) setState(() => _playing = playing);
+      return;
+    }
+    setState(() {
+      _playing = playing;
+      if (_autoAdvance && item.ayahNumber != _ayah) {
+        _ayah = item.ayahNumber;
+      }
+    });
+  }
 
   @override
   void initState() {
@@ -56,8 +86,9 @@ class _KidsSurahSessionViewState extends State<KidsSurahSessionView> {
 
   @override
   void dispose() {
+    _audioSub?.cancel();
     // Leaving the screen must not keep reciting in the background.
-    context.read<AudioCubit>().stop();
+    _audio?.stop();
     super.dispose();
   }
 
@@ -348,9 +379,15 @@ class _TajweedPane extends StatelessWidget {
         future: TajweedTextData.ensureLoaded(),
         builder: (context, snapshot) {
           final spans = TajweedTextData.spans(surah, ayah);
-          return SingleChildScrollView(
+          return LayoutBuilder(
+            builder: (context, box) => SingleChildScrollView(
             padding: const EdgeInsets.all(14),
-            child: Column(
+            child: ConstrainedBox(
+              constraints: BoxConstraints(
+                minHeight: (box.maxHeight - 28).clamp(0, double.infinity),
+              ),
+              child: Column(
+              mainAxisAlignment: MainAxisAlignment.center,
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
@@ -399,6 +436,8 @@ class _TajweedPane extends StatelessWidget {
                   ],
                 ),
               ],
+            ),
+            ),
             ),
           );
         },
