@@ -324,7 +324,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
           tooltip: 'المزيد',
           icon: const Icon(Icons.more_vert_rounded),
           onSelected: _onMenuSelected,
-          itemBuilder: (context) => const <PopupMenuEntry<_HomeAction>>[
+          itemBuilder: (context) => <PopupMenuEntry<_HomeAction>>[
             PopupMenuItem<_HomeAction>(
               key: const ValueKey('menu-search'),
               value: _HomeAction.search,
