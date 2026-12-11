@@ -7,6 +7,11 @@ on:
   workflow_dispatch:
 permissions:
   contents: write
+# A new push supersedes the build still running: one build at a time keeps the
+# 85 MB pages download and the AAB from piling up behind each other.
+concurrency:
+  group: android-build-${{ github.ref }}
+  cancel-in-progress: true
 jobs:
   validate:
     runs-on: ubuntu-latest
