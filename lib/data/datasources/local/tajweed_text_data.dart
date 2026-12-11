@@ -15,26 +15,45 @@ class TajweedTextData {
 
   /// Rule name used by the source markup to the colour it is drawn in.
   static const Map<String, Color> ruleColors = <String, Color>{
+    // Letters that are written but not pronounced.
     'ham_wasl': Color(0xFF9AA0A6),
     'laam_shamsiyah': Color(0xFF9AA0A6),
     'slnt': Color(0xFF9AA0A6),
-    'madda_normal': Color(0xFFD9822B),
-    'madda_permissible': Color(0xFFD9822B),
-    'madda_necessary': Color(0xFFD9822B),
-    'madda_obligatory': Color(0xFFD9822B),
-    'qalaqah': Color(0xFF2E7D32),
-    'ghunnah': Color(0xFF00897B),
-    'ikhafa': Color(0xFF1E88E5),
-    'ikhafa_shafawi': Color(0xFF1E88E5),
-    'idgham': Color(0xFF8E24AA),
-    'idgham_ghunnah': Color(0xFF8E24AA),
-    'idgham_wo_ghunnah': Color(0xFF8E24AA),
-    'idgham_shafawi': Color(0xFF8E24AA),
-    'idgham_mutajanisayn': Color(0xFF8E24AA),
-    'idgham_mutaqaribayn': Color(0xFF8E24AA),
-    'iqlab': Color(0xFFC62828),
+    // Madd: blue family.
+    'madda_normal': Color(0xFF537FFF),
+    'madda_permissible': Color(0xFF4050FF),
+    'madda_obligatory': Color(0xFF2144C1),
+    'madda_necessary': Color(0xFF000EBC),
+    // Qalqalah: red.
+    'qalaqah': Color(0xFFDD0008),
+    // Ghunnah: orange.
+    'ghunnah': Color(0xFFFF7E1E),
+    // Ikhafa: purple.
+    'ikhafa': Color(0xFF9400A8),
+    'ikhafa_shafawi': Color(0xFFD500B7),
+    // Idgham: green.
+    'idgham': Color(0xFF169200),
+    'idgham_ghunnah': Color(0xFF58B800),
+    'idgham_wo_ghunnah': Color(0xFF169200),
+    'idgham_shafawi': Color(0xFF58B800),
+    'idgham_mutajanisayn': Color(0xFFA1A1A1),
+    'idgham_mutaqaribayn': Color(0xFFA1A1A1),
+    // Iqlab: light blue.
+    'iqlab': Color(0xFF26BFFD),
     'tafkhim': Color(0xFF6D4C41),
     'tafkheem': Color(0xFF6D4C41),
+  };
+
+  /// The colour a legend entry shows for one rule family.
+  static Color colourForFamily(String family) => switch (family) {
+    'madda' => const Color(0xFF2144C1),
+    'qalaqah' => const Color(0xFFDD0008),
+    'ghunnah' => const Color(0xFFFF7E1E),
+    'ikhafa' => const Color(0xFF9400A8),
+    'idgham' => const Color(0xFF169200),
+    'iqlab' => const Color(0xFF26BFFD),
+    'silent' => const Color(0xFF9AA0A6),
+    _ => const Color(0xFF14201A),
   };
 
   static Map<String, String>? _verses;
