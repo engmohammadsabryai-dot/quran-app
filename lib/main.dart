@@ -162,10 +162,21 @@ class QuranAppRoot extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
           builder: (context, child) {
-            // Force Right-to-Left Arabic directionality across the app
+            // Force Right-to-Left Arabic directionality across the app, and keep
+            // the system font scale inside the range the layouts are built for,
+            // so a large device font cannot clip a button label.
+            final media = MediaQuery.of(context);
             return Directionality(
               textDirection: TextDirection.rtl,
-              child: child ?? const SizedBox.shrink(),
+              child: MediaQuery(
+                data: media.copyWith(
+                  textScaler: media.textScaler.clamp(
+                    minScaleFactor: 0.9,
+                    maxScaleFactor: 1.2,
+                  ),
+                ),
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
           home: const AdaptiveHomeScreen(),
