@@ -153,7 +153,8 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
   /// Keep the page and the highlighted ayah on whatever is being recited:
   /// the ayah advances by itself and the page turns at the end of a page.
   void _onAudioState(PlaybackProgressState audio) {
-    if (!mounted || !_followAudio) return;
+    if (!mounted) return;
+    if (!_followAudio && !context.read<AudioCubit>().continuous) return;
     final item = audio.currentItem;
     if (item == null || item.isWholeSurah || !audio.isPlaying) return;
     // Follow only a real move of the recitation: a manual selection must not be
@@ -433,7 +434,8 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
                           ),
                         ),
                       ),
-                    RepetitionControllerCard(
+                    if (!context.watch<AudioCubit>().continuous)
+                      RepetitionControllerCard(
                       audioState: audio,
                       surahNumber: _surah,
                       surahArabicName: info.nameArabic,
