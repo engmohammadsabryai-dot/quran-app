@@ -20,7 +20,7 @@ class MushafPageStore {
       'https://github.com/engmohammadsabryai-dot/quran-app/releases/download/'
       'apk-preview/mushaf-pages.zip';
   static const int pageCount = 604;
-  static const int approxBytes = 85200000;
+  static const int approxBytes = 64000000;
 
   Directory? _dir;
   bool _ready = false;
@@ -89,41 +89,66 @@ class MushafPageStore {
         receiveTimeout: const Duration(minutes: 15),
       ),
     );
-    final response = await dio.get<ResponseBody>(
-      pagesZipUrl,
-      options: Options(
-        responseType: ResponseType.stream,
-        followRedirects: true,
-        headers: received > 0 ? <String, String>{'Range': 'bytes=$received-'} : null,
-        validateStatus: (status) => status != null && status < 400,
-      ),
-    );
-    final lengthHeader = response.headers.value(Headers.contentLengthHeader);
-    final chunk = int.tryParse(lengthHeader ?? '') ?? 0;
-    if (chunk > 0) total = received + chunk;
-
-    final sink = part.openWrite(mode: FileMode.append);
+    Response<ResponseBody>? response;
     try {
-      await for (final data in response.data!.stream) {
-        sink.add(data);
-        received += data.length;
-        onProgress(received, total);
-        if (isCancelled?.call() ?? false) {
-          await sink.flush();
-          await sink.close();
-          return false;
+      response = await dio.get<ResponseBody>(
+        pagesZipUrl,
+        options: Options(
+          responseType: ResponseType.stream,
+          followRedirects: true,
+          headers: received > 0
+              ? <String, String>{'Range': 'bytes=$received-'}
+              : null,
+          validateStatus: (status) => status != null && status < 400,
+        ),
+      );
+    } on DioException catch (e) {
+      // 416 يعني إن الملف الجزئي اللي على الجهاز مكتمل أصلاً، فبنفك
+      // الضغط على طول بدل ما نعتبره فشل.
+      if (e.response?.statusCode != 416) rethrow;
+      response = null;
+    }
+
+    if (response != null) {
+      final lengthHeader = response.headers.value(Headers.contentLengthHeader);
+      final chunk = int.tryParse(lengthHeader ?? '') ?? 0;
+      if (chunk > 0) total = received + chunk;
+
+      final sink = part.openWrite(mode: FileMode.append);
+      try {
+        await for (final data in response.data!.stream) {
+          sink.add(data);
+          received += data.length;
+          onProgress(received, total);
+          if (isCancelled?.call() ?? false) {
+            await sink.flush();
+            await sink.close();
+            return false;
+          }
         }
+      } finally {
+        await sink.flush();
+        await sink.close();
       }
-    } finally {
-      await sink.flush();
-      await sink.close();
     }
 
     final archive = ZipDecoder().decodeBuffer(InputFileStream(part.path));
-    await extractArchiveToDisk(archive, dir.path);
+    await _extractPages(archive, dir);
     if (part.existsSync()) await part.delete();
     onProgress(total, total);
     return isComplete;
+  }
+
+  /// بيفك صفحات الـwebp من الأرشيف باسم الملف بس، سواء الأرشيف جواه مجلد
+  /// واحد أو ملفات مباشرة. كمان بيمنع أي مسار غريب يكتب بره مجلد التطبيق.
+  Future<void> _extractPages(Archive archive, Directory dir) async {
+    for (final entry in archive) {
+      if (!entry.isFile) continue;
+      final name = p.basename(entry.name);
+      if (!name.toLowerCase().endsWith('.webp')) continue;
+      final target = File(p.join(dir.path, name));
+      await target.writeAsBytes(entry.content as List<int>, flush: false);
+    }
   }
 
   /// Removes a partial archive so the next attempt starts clean.
