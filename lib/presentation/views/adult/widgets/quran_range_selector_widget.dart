@@ -165,6 +165,19 @@ class _QuranRangeSelectorWidgetState extends State<QuranRangeSelectorWidget> {
       child,
     ],
   );
+  Widget _presetChip(String id, String label) => ActionChip(
+    label: Text(
+      label,
+      maxLines: 1,
+      overflow: TextOverflow.ellipsis,
+      textAlign: TextAlign.center,
+      style: const TextStyle(fontSize: 12),
+    ),
+    padding: EdgeInsets.zero,
+    visualDensity: VisualDensity.compact,
+    onPressed: () => _preset(id),
+  );
+
   Widget _counter(
     String label,
     int value,
@@ -181,6 +194,10 @@ class _QuranRangeSelectorWidgetState extends State<QuranRangeSelectorWidget> {
           key: ValueKey('$label-plus'),
           tooltip: 'زيادة $label',
           onPressed: plus,
+          visualDensity: VisualDensity.compact,
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 34, height: 34),
           icon: const Icon(Icons.add),
         ),
         Expanded(
@@ -194,6 +211,10 @@ class _QuranRangeSelectorWidgetState extends State<QuranRangeSelectorWidget> {
           key: ValueKey('$label-minus'),
           tooltip: 'تقليل $label',
           onPressed: minus,
+          visualDensity: VisualDensity.compact,
+          iconSize: 20,
+          padding: EdgeInsets.zero,
+          constraints: const BoxConstraints.tightFor(width: 34, height: 34),
           icon: const Icon(Icons.remove),
         ),
       ],
@@ -480,16 +501,19 @@ class _QuranRangeSelectorWidgetState extends State<QuranRangeSelectorWidget> {
                   ? Column(
                       crossAxisAlignment: CrossAxisAlignment.stretch,
                       children: [
-                        LayoutBuilder(
-                          builder: (context, constraints) {
-                            final counters = [
-                              _counter(
+                        Row(
+                          children: [
+                            Expanded(
+                              child: _counter(
                                 'من آية',
                                 _from,
                                 _from > 1 ? () => _changeAyah(true, -1) : null,
                                 _from < _to ? () => _changeAyah(true, 1) : null,
                               ),
-                              _counter(
+                            ),
+                            const SizedBox(width: 10),
+                            Expanded(
+                              child: _counter(
                                 'إلى آية',
                                 _to,
                                 _to > _from ? () => _changeAyah(false, -1) : null,
@@ -497,39 +521,27 @@ class _QuranRangeSelectorWidgetState extends State<QuranRangeSelectorWidget> {
                                     ? () => _changeAyah(false, 1)
                                     : null,
                               ),
-                            ];
-                            return constraints.maxWidth >= 420
-                                ? Row(
-                                    children: [
-                                      Expanded(child: counters[0]),
-                                      const SizedBox(width: 12),
-                                      Expanded(child: counters[1]),
-                                    ],
-                                  )
-                                : Column(
-                                    children: [
-                                      counters[0],
-                                      const SizedBox(height: 12),
-                                      counters[1],
-                                    ],
-                                  );
-                          },
+                            ),
+                          ],
                         ),
                         const SizedBox(height: 12),
-                        Wrap(
-                          spacing: 8,
-                          runSpacing: 8,
+                        Column(
                           children: [
-                            for (final preset in [
-                              ('page', 'كامل الصفحة'),
-                              ('one', 'الآية الحالية'),
-                              ('three', '3 آيات'),
-                              ('ten', '10 آيات'),
-                            ])
-                              ActionChip(
-                                label: Text(preset.$2),
-                                onPressed: () => _preset(preset.$1),
-                              ),
+                            Row(
+                              children: [
+                                Expanded(child: _presetChip('page', 'كامل الصفحة')),
+                                const SizedBox(width: 8),
+                                Expanded(child: _presetChip('one', 'الآية الحالية')),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(child: _presetChip('three', '3 آيات')),
+                                const SizedBox(width: 8),
+                                Expanded(child: _presetChip('ten', '10 آيات')),
+                              ],
+                            ),
                           ],
                         ),
                       ],
