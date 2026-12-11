@@ -1,7 +1,7 @@
 name: quran_memorization_engine
 description: "Production-Grade Offline-First Quran Memorization & Habit Engine (Flutter Multiplatform)"
 publish_to: 'none'
-version: 1.1.5+10
+version: 1.1.6+11
 
 environment:
   sdk: '>=3.12.0 <4.0.0'
@@ -33,6 +33,9 @@ dependencies:
 
   # Networking & HTTP Resiliency
   dio: ^5.4.1
+
+  # Archive handling for the downloadable mushaf pages
+  archive: ^3.6.1
 
   # Utilities, Identifiers & UI
   crypto: ^3.0.3
