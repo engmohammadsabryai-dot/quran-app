@@ -135,7 +135,9 @@ class _TafsirSheetState extends State<TafsirSheet> {
                   ),
               ],
               selected: <TafsirBook>{_book},
-              onSelectionChanged: (selection) => _switch(selection.first),
+              onSelectionChanged: (selection) {
+                _switch(selection.first);
+              },
             ),
           ),
           const Divider(height: 1),
