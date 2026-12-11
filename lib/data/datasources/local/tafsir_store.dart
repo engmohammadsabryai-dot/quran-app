@@ -81,6 +81,19 @@ class TafsirStore {
     }
   }
 
-  String? ayah(TafsirBook book, int surahNumber, int ayahNumber) =>
-      _loaded[book]?.ayahs['$surahNumber:$ayahNumber'];
+  String? ayah(TafsirBook book, int surahNumber, int ayahNumber) {
+    final text = _loaded[book];
+    if (text == null) return null;
+    return text.ayahs['$surahNumber:$ayahNumber'] ??
+        text.ayahs['$surahNumber:*'];
+  }
+
+  /// True when the source has no per-ayah split for this surah and the sheet is
+  /// showing its commentary as one piece.
+  bool isWholeSurah(TafsirBook book, int surahNumber, int ayahNumber) {
+    final text = _loaded[book];
+    if (text == null) return false;
+    return !text.ayahs.containsKey('$surahNumber:$ayahNumber') &&
+        text.ayahs.containsKey('$surahNumber:*');
+  }
 }

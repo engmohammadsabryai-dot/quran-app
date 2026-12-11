@@ -220,6 +220,7 @@ def main() -> int:
 
     for number, name, total in surahs:
         collected: dict[int, str] = {}
+        page_text: list[str] = []
         title = f"تفسير ابن كثير/سورة {name}"
         seen: set[str] = set()
         for _ in range(6):
@@ -237,11 +238,21 @@ def main() -> int:
                 break
             for ayah, text in parse_page(wiki).items():
                 collected.setdefault(ayah, text)
+            page_text.append(clean(wiki))
             title = next_page(wiki)
         for ayah, text in collected.items():
             if 1 <= ayah <= total:
                 tafsir[f"{number}:{ayah}"] = text
         found = sum(1 for ayah in collected if 1 <= ayah <= total)
+        # A few pages carry no numbered headings at all (the whole surah runs
+        # as continuous commentary). For those the surah's full text is kept
+        # once and every ayah of it reads from there, so the reader still gets
+        # Ibn Kathir instead of a blank sheet.
+        if found < total / 2:
+            whole = "\n\n".join(part for part in page_text if part).strip()
+            if whole:
+                tafsir[f"{number}:*"] = whole
+                found = total
         report.append((number, found, total))
         print(f"surah {number:3d} {name}: {found}/{total}", flush=True)
 

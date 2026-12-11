@@ -107,7 +107,14 @@ class _TafsirSheetState extends State<TafsirSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        '${surah.nameArabic} · آية ${widget.ayahNumber}',
+                        store.isWholeSurah(
+                          _book,
+                          widget.surahNumber,
+                          widget.ayahNumber,
+                        )
+                            ? '${surah.nameArabic} · تعليق السورة كاملة '
+                                '(المصدر مش مقسّم بالآية)'
+                            : '${surah.nameArabic} · آية ${widget.ayahNumber}',
                         style: const TextStyle(fontSize: 13),
                       ),
                     ],
