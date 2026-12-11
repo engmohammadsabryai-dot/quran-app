@@ -46,6 +46,12 @@ jobs:
             echo "keyAlias=$KEY_ALIAS"
             echo "storeFile=upload-keystore.jks"
           } > android/key.properties
+      # poppler renders the King Fahd Complex page vectors; both the light
+      # build's download archive and the AAB's bundled pages need it.
+      - name: Install poppler for the mushaf pages
+        run: |
+          sudo apt-get update -qq
+          sudo apt-get install -y -qq poppler-utils
       # The bundled WAV teaching samples are ~70 MB of the APK. Transcode them
       # to 48 kbit/s mono AAC at build time so the shipped APK stays small; the
       # player is pointed at the new .m4a names.
@@ -122,8 +128,6 @@ jobs:
           APP_ID: com.sabry.quran
         run: |
           set -euo pipefail
-          sudo apt-get update -qq
-          sudo apt-get install -y -qq poppler-utils
           python3 -m pip install --quiet --disable-pip-version-check pillow
           MUSHAF_PAGES_OUT=assets/mushaf_pages python3 tools/fetch_mushaf_pages.py
           du -sh assets/mushaf_pages
