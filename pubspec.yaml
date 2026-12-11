@@ -37,6 +37,9 @@ dependencies:
   # Archive handling for the downloadable mushaf pages
   archive: ^3.6.1
 
+  # Opening the developer site in the system browser
+  url_launcher: ^6.3.0
+
   # Utilities, Identifiers & UI
   crypto: ^3.0.3
   uuid: ^4.3.3

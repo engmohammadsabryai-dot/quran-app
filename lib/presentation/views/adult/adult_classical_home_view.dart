@@ -14,6 +14,7 @@ import '../../blocs/plan/plan_state.dart';
 import '../audio/bottom_mini_player.dart';
 import '../audio/riwayah_listening_card.dart';
 import '../audio/voice_recording_sheet.dart';
+import '../about_view.dart';
 import '../sources_view.dart';
 import '../profile/profile_switcher_sheet.dart';
 import 'widgets/analytics_dashboard_header.dart';
@@ -213,6 +214,14 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
           icon: const Icon(Icons.info_outline_rounded),
           onPressed: () => Navigator.of(context).push(
             MaterialPageRoute<void>(builder: (_) => const SourcesView()),
+          ),
+        ),
+        IconButton(
+          key: const ValueKey('about-button'),
+          tooltip: 'عن التطبيق',
+          icon: const Icon(Icons.person_outline_rounded),
+          onPressed: () => Navigator.of(context).push(
+            MaterialPageRoute<void>(builder: (_) => const AboutView()),
           ),
         ),
         IconButton(
