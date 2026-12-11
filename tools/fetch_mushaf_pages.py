@@ -18,7 +18,7 @@ BASE = (
     'https://raw.githubusercontent.com/'
     'SakinaDevGroup/mushaf-madani-cdn/main/light/p%d.png'
 )
-OUT = 'assets/mushaf_pages'
+OUT = os.environ.get('MUSHAF_PAGES_OUT', 'assets/mushaf_pages')
 PAGES = 604
 MAX_WIDTH = 900
 QUALITY = 68
