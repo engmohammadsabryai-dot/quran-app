@@ -135,12 +135,18 @@ jobs:
           ls -l build/app/outputs/bundle/release/
           cp build/app/outputs/bundle/release/app-release.aab quran-app-v2.aab
           ls -l quran-app-v2.aab
+          # نسخة اختبار كاملة بنفس محتوى الـAAB (الصور جواها) للـarm64 بس.
+          flutter build apk --release --target-platform android-arm64 \
+            --dart-define=BUNDLE_PAGES=true
+          cp build/app/outputs/flutter-apk/app-release.apk quran-app-full-arm64.apk
+          ls -l quran-app-full-arm64.apk
       - uses: actions/upload-artifact@v4
         with:
           name: quran-app-release
           path: |
             build/app/outputs/flutter-apk/quran-app-v2-arm64.apk
             build/app/outputs/flutter-apk/quran-app-v2-armv7.apk
+            quran-app-full-arm64.apk
             quran-app-v2.aab
           if-no-files-found: error
           retention-days: 14
@@ -152,7 +158,8 @@ jobs:
           gh release create apk-preview \
             build/app/outputs/flutter-apk/quran-app-v2-arm64.apk \
             build/app/outputs/flutter-apk/quran-app-v2-armv7.apk \
+            quran-app-full-arm64.apk \
             quran-app-v2.aab \
             /tmp/mushaf-pages.zip \
             --title "واحة القرآن — نسخة إصدار تجريبية" \
-            --notes "نسخة release موقّعة بمفتاح ثابت، بمعرّف حزمة com.sabry.quran.v2، فبتتثبت جنب أي نسخة قديمة من غير تعارض. arm64 لأغلب الأجهزة، armv7 للأجهزة الأقدم."
+            --notes "نسخة release موقّعة بمفتاح ثابت. quran-app-full-arm64.apk و quran-app-v2.aab هما نسخة Play بمعرّف com.sabry.quran وفيها ٦٠٤ صفحة مصحف مجمع الملك فهد جوه التطبيق (الكامل للاختبار على arm64). الـAPK الخفيف بمعرّف com.sabry.quran.v2 وبيحمّل الصفحات أول مرة."
