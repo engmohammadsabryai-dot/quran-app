@@ -185,13 +185,23 @@ def parse_page(wiki: str) -> dict[int, str]:
     result: dict[int, str] = {}
     for index in range(1, len(sections) - 1, 2):
         heading = sections[index]
-        tail = AYAH_TAIL.search(heading)
-        if not tail:
+        numbers = [
+            int(value.translate(ARABIC_DIGITS))
+            for value in re.findall(r"[\(（]\s*([\d٠-٩]{1,3})\s*[\)）]", heading)
+        ]
+        if not numbers:
             continue
-        number = int(tail.group(1).translate(ARABIC_DIGITS))
+        first, last = numbers[0], numbers[-1]
+        # A heading can quote a run of ayahs; the commentary then belongs to
+        # every ayah in that run. Anything wider is a parsing artefact, so the
+        # section is pinned to its last ayah instead.
+        if last < first or last - first > 12:
+            first = last
         commentary = clean(sections[index + 1])
-        if commentary:
-            result[number] = commentary
+        if not commentary:
+            continue
+        for number in range(first, last + 1):
+            result.setdefault(number, commentary)
     return result
 
 
