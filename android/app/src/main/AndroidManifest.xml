@@ -1,4 +1,5 @@
 <manifest xmlns:android="http://schemas.android.com/apk/res/android"
+    xmlns:tools="http://schemas.android.com/tools"
     package="com.quran.memorization.mushaf">
 
     <!-- Permissions for Audio Engine, Streaming, Background Service, Notifications & Lockscreen -->
@@ -9,6 +10,10 @@
     <uses-permission android:name="android.permission.FOREGROUND_SERVICE_MEDIA_PLAYBACK"/>
     <uses-permission android:name="android.permission.POST_NOTIFICATIONS"/>
     <uses-permission android:name="android.permission.RECORD_AUDIO"/>
+
+    <!-- Pulled in by a transitive dependency; it is signature-level and the app
+         never uses it, so it must not appear in the store listing. -->
+    <uses-permission android:name="android.permission.DUMP" tools:node="remove"/>
 
     <application
         android:label="${appLabel}"
