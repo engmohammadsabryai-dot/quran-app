@@ -13,6 +13,7 @@ import 'core/audio/quran_audio_handler.dart';
 import 'core/network/dio_client.dart';
 import 'core/theme/app_theme.dart';
 import 'data/datasources/local/database.dart';
+import 'data/datasources/local/mushaf_page_store.dart';
 import 'data/datasources/local/quran_text_data.dart';
 import 'data/repositories/mutashabihat_repository_impl.dart';
 import 'data/repositories/parental_reward_repository_impl.dart';
@@ -35,6 +36,7 @@ void main() async {
   // 0. Initialize Full Uthmanic Quran Dataset (6,236 Verses)
   try {
     await QuranTextData.initialize();
+    await MushafPageStore.instance.init();
     final directory = await getApplicationSupportDirectory();
     await directory.create(recursive: true);
     AppDatabase.usePersistentInstance(
