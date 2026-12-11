@@ -84,4 +84,5 @@ flutter:
     - assets/data/
     - assets/fonts/
     - assets/mushaf/
+    - assets/mushaf_pages/
     - assets/data/azzawi-timings/
