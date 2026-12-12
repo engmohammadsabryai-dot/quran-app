@@ -569,16 +569,18 @@ void main() {
 
     try {
       await jumpToAyatAlKursi();
-      final surahHeader = find.byKey(const ValueKey('surah-2'));
-      if (surahHeader.evaluate().isNotEmpty) {
-        await tester.scrollUntilVisible(
-          surahHeader,
-          240,
-          scrollable: find.byType(Scrollable).first,
+      // The home screen is one long page: the setup cards come first and the
+      // mushaf itself is further down. Step down a screen at a time and keep
+      // each frame so the clearest one can be used as the first listing shot.
+      for (final step in <String>['a', 'b', 'c', 'd']) {
+        await tester.drag(
+          find.byType(Scrollable).first,
+          const Offset(0, -420),
+          warnIfMissed: false,
         );
         await _settle(tester);
+        await _captureHi(tester, 'store-1$step-mushaf');
       }
-      await _captureHi(tester, 'store-1-mushaf');
 
       final bookmarkToggle = find.byKey(const ValueKey('bookmark-toggle'));
       if (bookmarkToggle.evaluate().isNotEmpty) {
@@ -595,6 +597,13 @@ void main() {
       );
       await _settle(tester);
       await _captureHi(tester, 'store-3-tafsir');
+      await tester.drag(
+        find.byType(Scrollable).last,
+        const Offset(0, -380),
+        warnIfMissed: false,
+      );
+      await _settle(tester);
+      await _captureHi(tester, 'store-3b-tafsir');
       await closeSheet('tafsir-close');
 
       await openMenu();
