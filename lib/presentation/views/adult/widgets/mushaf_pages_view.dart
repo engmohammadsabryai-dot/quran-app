@@ -94,6 +94,9 @@ class _MissingPage extends StatelessWidget {
 
 /// A swipeable reader over the whole mushaf, one bundled page at a time.
 class MushafPagesView extends StatefulWidget {
+  /// Height over width of one scanned Madinah page.
+  static const double pageAspectRatio = 2048 / 1400;
+
   final int initialPage;
   final void Function(int page)? onPageChanged;
   const MushafPagesView({
@@ -107,7 +110,7 @@ class MushafPagesView extends StatefulWidget {
 }
 
 class _MushafPagesViewState extends State<MushafPagesView> {
-  late final PageController _controller;
+  late PageController _controller;
   late int _page;
   bool _zoomed = false;
 
@@ -116,6 +119,22 @@ class _MushafPagesViewState extends State<MushafPagesView> {
     super.initState();
     _page = widget.initialPage.clamp(1, 604);
     _controller = PageController(initialPage: _page - 1);
+  }
+
+  @override
+  void didUpdateWidget(covariant MushafPagesView oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    final target = widget.initialPage.clamp(1, 604);
+    if (target == _page) return;
+    // A search jump or a new selection must move the open page, not leave the
+    // reader on whatever page the widget was first built with.
+    _page = target;
+    if (_controller.hasClients) {
+      _controller.jumpToPage(target - 1);
+    } else {
+      _controller.dispose();
+      _controller = PageController(initialPage: target - 1);
+    }
   }
 
   @override

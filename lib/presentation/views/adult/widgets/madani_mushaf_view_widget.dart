@@ -98,9 +98,14 @@ class _MadaniMushafViewWidgetState extends State<MadaniMushafViewWidget> {
             ),
             const SizedBox(height: 8),
             SizedBox(
-              height: 520,
+              // The Madinah page is 1400x2048; a fixed height left parchment
+              // bands above and below it on every phone.
+              height: _showPageImage ? null : 520,
               child: _showPageImage
-                  ? MushafPagesView(initialPage: widget.pageNumber)
+                  ? AspectRatio(
+                      aspectRatio: MushafPagesView.pageAspectRatio,
+                      child: MushafPagesView(initialPage: widget.pageNumber),
+                    )
                   : _TajweedText(
                       portions: _portions,
                       onTap: _tap,

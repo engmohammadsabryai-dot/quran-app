@@ -262,7 +262,8 @@ class _RangeRepetitionSheetState extends State<RangeRepetitionSheet> {
                 ),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: Text(
-                  'ابدأ: من $_from إلى $_to — $_repeats مرة',
+                  'ابدأ: من $_from إلى $_to · $_repeats '
+                  '${_repeats == 1 ? 'مرة' : 'مرات'}',
                 ),
               ),
             ),
