@@ -164,6 +164,7 @@ AYAH_TAIL = re.compile(r"[\(（]\s*([\d٠-٩]{1,3})\s*[\)）]\s*$")
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 NEXT_LINK = re.compile(r"\|\s*لاحق\s*=\s*([^\n]*)")
 BAB = re.compile(r"\|\s*باب\s*=\s*([^\n]*)")
+SHARED_CONTINUATION = "تابع تفسير ابن كثير"
 
 
 def next_page(wiki: str) -> str | None:
@@ -246,6 +247,16 @@ def main() -> int:
                 flush=True,
             )
             title = next_page(wiki)
+        # A few surahs continue on a shared page that their own page does not
+        # link to; pull it in when the chain left gaps.
+        if sum(1 for ayah in collected if 1 <= ayah <= total) < total:
+            shared = page_wikitext(SHARED_CONTINUATION, cache, args.offline)
+            if shared:
+                bab = BAB.search(shared)
+                if bab and name in bab.group(1):
+                    for ayah, text in parse_page(shared).items():
+                        collected.setdefault(ayah, text)
+                    page_text.append(clean(shared))
         for ayah, text in collected.items():
             if 1 <= ayah <= total:
                 tafsir[f"{number}:{ayah}"] = text
