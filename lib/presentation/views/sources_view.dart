@@ -37,6 +37,11 @@ class SourcesView extends StatelessWidget {
                   'الحصري — مرتل',
                   'everyayah.com آية بآية، و mp3quran.net سورة كاملة',
                 ),
+                _SourceRow(
+                  'روابط صوت إضافية',
+                  'Quran Foundation (api.quran.com) — التلاوات من مصادرها، '
+                      'والحقوق لأصحابها.',
+                ),
               ],
             ),
             _SourceCard(
