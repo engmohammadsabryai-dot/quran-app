@@ -223,12 +223,13 @@ def main() -> int:
         page_text: list[str] = []
         title = f"تفسير ابن كثير/سورة {name}"
         seen: set[str] = set()
-        for _ in range(6):
+        for _ in range(10):
             if not title or title in seen:
                 break
             seen.add(title)
             wiki = page_wikitext(title, cache, args.offline)
             if not wiki:
+                print(f"  page {title!r} came back empty", flush=True)
                 break
             # A continuation page belongs to this surah only when its own
             # header names the same surah; a shared page must not leak other
@@ -236,9 +237,14 @@ def main() -> int:
             bab = BAB.search(wiki)
             if bab and name not in bab.group(1):
                 break
-            for ayah, text in parse_page(wiki).items():
+            parsed = parse_page(wiki)
+            for ayah, text in parsed.items():
                 collected.setdefault(ayah, text)
             page_text.append(clean(wiki))
+            print(
+                f"  page {title!r}: {len(wiki)} chars, {len(parsed)} ayahs",
+                flush=True,
+            )
             title = next_page(wiki)
         for ayah, text in collected.items():
             if 1 <= ayah <= total:

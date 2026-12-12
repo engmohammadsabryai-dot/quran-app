@@ -1,9 +1,12 @@
 import 'dart:async';
 
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
+import 'package:share_plus/share_plus.dart';
 import 'package:flutter_bloc/flutter_bloc.dart';
 import '../../../core/audio/hybrid_audio_player_service.dart';
 import '../../../core/constants/app_constants.dart';
+import '../../../core/utils/ayah_share.dart';
 import '../../../core/theme/app_theme.dart';
 import '../../../data/datasources/local/bookmark_store.dart';
 import '../../../data/datasources/local/quran_text_data.dart';
@@ -28,6 +31,7 @@ import 'widgets/mutashabiha_badge_and_modal.dart';
 import 'widgets/prayer_splitter_widget.dart';
 import 'widgets/quran_range_selector_widget.dart';
 import 'widgets/quran_search_dialog.dart';
+import 'widgets/range_repetition_sheet.dart';
 import 'widgets/repetition_controller_card.dart';
 import 'widgets/tafsir_sheet.dart';
 
@@ -217,6 +221,12 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
       case _HomeAction.bookmarks:
         _openBookmarks();
         return;
+      case _HomeAction.share:
+        _shareAyah();
+        return;
+      case _HomeAction.range:
+        _openRangeRepetition();
+        return;
       case _HomeAction.tafsir:
         TafsirSheet.show(
           context,
@@ -260,6 +270,65 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
         });
       },
     );
+  }
+
+  Future<void> _shareAyah() async {
+    final surah = AppConstants.getSurah(_surah);
+    final payload = ayahSharePayload(
+      surahNumber: _surah,
+      surahName: surah.nameArabic,
+      ayahNumber: _from,
+      ayahText: QuranTextData.getAyahImlaeyText(_surah, _from),
+    );
+    await Clipboard.setData(ClipboardData(text: payload));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      const SnackBar(
+        content: Text('الآية واللينك اتنسخوا'),
+        duration: Duration(seconds: 2),
+      ),
+    );
+    await SharePlus.instance.share(ShareParams(text: payload));
+  }
+
+  Future<void> _openRangeRepetition() async {
+    final audio = context.read<AudioCubit>();
+    final config = await RangeRepetitionSheet.show(
+      context,
+      surahNumber: _surah,
+      fromAyah: _from,
+      toAyah: _to,
+      repeats: 3,
+      waitSeconds: 2,
+    );
+    if (config == null || !mounted) return;
+    final info = QuranTextData.getAyahInfo(config.surahNumber, config.fromAyah);
+    final surah = AppConstants.getSurah(config.surahNumber);
+    setState(() {
+      _displayed = <MadaniPageInfo>[
+        MadaniPageInfo(
+          pageNumber: info.pageNumber,
+          surahNumber: config.surahNumber,
+          surahArabicName: surah.nameArabic,
+          startAyah: config.fromAyah,
+          endAyah: config.toAyah,
+          juzNumber: info.juzNumber,
+          hizbNumber: info.hizbNumber,
+          rubNumber: info.rubNumber,
+        ),
+      ];
+      _surah = config.surahNumber;
+      _from = config.fromAyah;
+      _to = config.toAyah;
+      _page = info.pageNumber;
+    });
+    audio.setContinuous(false);
+    audio.setRepetitionSettings(
+      ayahRepeats: config.repeats,
+      intervalDelay: config.waitSeconds,
+      portionCycles: 1,
+    );
+    await audio.playSegments(_visible);
   }
 
   void _openBookmarks() {
@@ -344,6 +413,22 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
               child: _MenuRow(
                 icon: Icons.bookmarks_outlined,
                 label: 'العلامات',
+              ),
+            ),
+            PopupMenuItem<_HomeAction>(
+              key: ValueKey('menu-share'),
+              value: _HomeAction.share,
+              child: _MenuRow(
+                icon: Icons.ios_share_rounded,
+                label: 'نسخ ومشاركة الآية',
+              ),
+            ),
+            PopupMenuItem<_HomeAction>(
+              key: ValueKey('menu-range'),
+              value: _HomeAction.range,
+              child: _MenuRow(
+                icon: Icons.repeat_rounded,
+                label: 'تكرار بنطاق',
               ),
             ),
             PopupMenuItem<_HomeAction>(
@@ -668,7 +753,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
   );
 }
 
-enum _HomeAction { search, bookmarks, tafsir, record, sources, about }
+enum _HomeAction { search, bookmarks, tafsir, share, range, record, sources, about }
 
 class _MenuRow extends StatelessWidget {
   final IconData icon;
