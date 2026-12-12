@@ -145,6 +145,15 @@ jobs:
             --dart-define=BUNDLE_PAGES=true
           cp build/app/outputs/flutter-apk/app-release.apk quran-app-full-arm64.apk
           ls -l quran-app-full-arm64.apk
+      # Real renders of the app's screens, written by the widget tests. They are
+      # the source of the store listing screenshots.
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: ui-screens
+          path: artifacts/ui/
+          if-no-files-found: warn
+          retention-days: 14
       - uses: actions/upload-artifact@v4
         with:
           name: quran-app-release
