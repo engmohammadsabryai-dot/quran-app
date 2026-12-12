@@ -581,6 +581,23 @@ void main() {
         await _settle(tester);
         await _captureHi(tester, 'store-1$step-mushaf');
       }
+      // The scanned Madinah pages are downloaded on first run, so a widget
+      // test has no page images; the tajweed tab draws the same page from the
+      // app's own text and is what the listing shows first.
+      final tajweedTab = find.text('تجويد');
+      if (tajweedTab.evaluate().isNotEmpty) {
+        await tester.ensureVisible(tajweedTab.first);
+        await _settle(tester);
+        await tester.tap(tajweedTab.first);
+        await _settle(tester);
+        await tester.drag(
+          find.byType(Scrollable).first,
+          const Offset(0, -240),
+          warnIfMissed: false,
+        );
+        await _settle(tester);
+        await _captureHi(tester, 'store-1-tajweed');
+      }
 
       final bookmarkToggle = find.byKey(const ValueKey('bookmark-toggle'));
       if (bookmarkToggle.evaluate().isNotEmpty) {
