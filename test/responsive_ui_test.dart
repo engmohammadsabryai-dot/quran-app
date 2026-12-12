@@ -528,7 +528,8 @@ void main() {
   testWidgets('Store listing screenshots from the real interface', (
     tester,
   ) async {
-    tester.view.physicalSize = const Size(360, 800);
+    // 360x640 at 3x is exactly 1080x1920, the 9:16 shape the store wants.
+    tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
