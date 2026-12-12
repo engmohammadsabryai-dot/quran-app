@@ -137,7 +137,7 @@ class _RangeRepetitionSheetState extends State<RangeRepetitionSheet> {
 
   @override
   Widget build(BuildContext context) {
-    final surahs = AppConstants.quranSurahs;
+    const surahs = AppConstants.quranSurahs;
     final total = _ayahCount;
     final fromItems = <int>[for (var a = 1; a <= total; a++) a];
     final toItems = <int>[for (var a = _from; a <= total; a++) a];
@@ -262,7 +262,7 @@ class _RangeRepetitionSheetState extends State<RangeRepetitionSheet> {
                 ),
                 icon: const Icon(Icons.play_arrow_rounded),
                 label: Text(
-                  'ابدأ: من $_from إلى $_to — ${_repeats} مرة',
+                  'ابدأ: من $_from إلى $_to — $_repeats مرة',
                 ),
               ),
             ),
