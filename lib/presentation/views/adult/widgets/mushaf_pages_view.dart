@@ -46,7 +46,16 @@ class MushafPageImage extends StatelessWidget {
             _MissingPage(pageNumber: pageNumber),
       );
     }
-    return _MissingPage(pageNumber: pageNumber);
+    // A build that ships the pages inside the app reads them from the bundle
+    // even before the on-device store is ready; when the asset is not there
+    // the placeholder below is what the reader sees.
+    return Image.asset(
+      assetFor(pageNumber),
+      fit: fit,
+      filterQuality: FilterQuality.medium,
+      errorBuilder: (context, error, stack) =>
+          _MissingPage(pageNumber: pageNumber),
+    );
   }
 }
 

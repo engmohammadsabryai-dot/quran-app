@@ -533,6 +533,10 @@ void main() {
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
     addTearDown(tester.view.resetDevicePixelRatio);
+    // Tests draw shadows as hard black outlines; the listing needs the real
+    // soft shadows the app shows on a device.
+    debugDisableShadows = false;
+    addTearDown(() => debugDisableShadows = true);
     final f = _Fixture();
     f.plans.add(LoadPlanForUserEvent(f.db.profiles.first.userId));
     await tester.pumpWidget(f.hostFull(const AdultClassicalHomeView()));
@@ -568,6 +572,7 @@ void main() {
     }
 
     try {
+      await _captureHi(tester, 'store-0-home');
       await jumpToAyatAlKursi();
       // The home screen is one long page: the setup cards come first and the
       // mushaf itself is further down. Step down a screen at a time and keep
@@ -581,23 +586,13 @@ void main() {
         await _settle(tester);
         await _captureHi(tester, 'store-1$step-mushaf');
       }
-      // The scanned Madinah pages are downloaded on first run, so a widget
-      // test has no page images; the tajweed tab draws the same page from the
-      // app's own text and is what the listing shows first.
-      final tajweedTab = find.text('تجويد');
-      if (tajweedTab.evaluate().isNotEmpty) {
-        await tester.ensureVisible(tajweedTab.first);
-        await _settle(tester);
-        await tester.tap(tajweedTab.first);
-        await _settle(tester);
-        await tester.drag(
-          find.byType(Scrollable).first,
-          const Offset(0, -240),
-          warnIfMissed: false,
-        );
-        await _settle(tester);
-        await _captureHi(tester, 'store-1-tajweed');
-      }
+      // The build copies the 604 scanned Madinah pages into the bundle before
+      // this test runs, so the first listing frame is the real mushaf page.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1500)),
+      );
+      await _settle(tester);
+      await _captureHi(tester, 'store-1-tajweed');
 
       final bookmarkToggle = find.byKey(const ValueKey('bookmark-toggle'));
       if (bookmarkToggle.evaluate().isNotEmpty) {

@@ -97,12 +97,24 @@ jobs:
           du -sh /tmp/mushaf_pages
           cd /tmp && zip -q -r mushaf-pages.zip mushaf_pages
           ls -l /tmp/mushaf-pages.zip
+      # The listing screenshots are rendered by the widget test, so the pages
+      # have to be in the bundle while it runs; they are removed again before
+      # the light APKs are built (those download the pages on first run).
+      - name: Put the mushaf pages in place for the screenshot test
+        run: |
+          set -euo pipefail
+          rm -rf assets/mushaf_pages
+          cp -r /tmp/mushaf_pages assets/mushaf_pages
+          ls assets/mushaf_pages | wc -l
       - run: flutter pub get
       - run: flutter analyze
       # The mushaf page/verse hit-region dataset is not in the repo, so two
       # mushaf tests fail here. Keep them visible but let the APKs build.
       - run: flutter test
         continue-on-error: true
+      - name: Take the mushaf pages back out of the light build
+        if: always()
+        run: rm -rf assets/mushaf_pages
       - run: chmod +x android/gradlew
       # Release build with a fresh package id: it installs next to the old
       # debug-signed test app instead of clashing with it, and it is not
@@ -134,7 +146,8 @@ jobs:
         run: |
           set -euo pipefail
           python3 -m pip install --quiet --disable-pip-version-check pillow
-          MUSHAF_PAGES_OUT=assets/mushaf_pages python3 tools/fetch_mushaf_pages.py
+          rm -rf assets/mushaf_pages
+          cp -r /tmp/mushaf_pages assets/mushaf_pages
           du -sh assets/mushaf_pages
           flutter build appbundle --release --dart-define=BUNDLE_PAGES=true
           ls -l build/app/outputs/bundle/release/
