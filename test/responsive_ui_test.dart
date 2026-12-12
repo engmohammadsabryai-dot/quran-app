@@ -58,8 +58,26 @@ class _Fixture {
   late final matches = MutashabihatCubit(
     repository: MutashabihatRepositoryImpl(db: db),
   );
-  Widget host(Widget child, {double scale = 1}) =>
-      RepositoryProvider<AppDatabase>.value(
+  Widget host(Widget child, {double scale = 1}) => hostWith(
+        child,
+        scale: scale,
+        outerBoundary: false,
+      );
+
+  /// Same tree, but the capture boundary sits outside MaterialApp so an open
+  /// sheet or dialog is part of the captured image.
+  Widget hostFull(Widget child, {double scale = 1}) => hostWith(
+        child,
+        scale: scale,
+        outerBoundary: true,
+      );
+
+  Widget hostWith(
+    Widget child, {
+    required double scale,
+    required bool outerBoundary,
+  }) {
+    final tree = RepositoryProvider<AppDatabase>.value(
         value: db,
         child: MultiBlocProvider(
           providers: [
@@ -85,10 +103,20 @@ class _Fixture {
               ).copyWith(textScaler: TextScaler.linear(scale)),
               child: child!,
             ),
-            home: RepaintBoundary(key: const ValueKey('capture'), child: child),
+            home: outerBoundary
+                ? child
+                : RepaintBoundary(
+                    key: const ValueKey('capture'),
+                    child: child,
+                  ),
           ),
         ),
       );
+    return outerBoundary
+        ? RepaintBoundary(key: const ValueKey('capture'), child: tree)
+        : tree;
+  }
+
   Future<void> close() async {
     await profiles.close();
     await plans.close();
@@ -119,6 +147,27 @@ Future<void> _capture(WidgetTester tester, String name) async {
     await file.writeAsBytes(bytes!.buffer.asUint8List());
     rendered.dispose();
   });
+}
+
+
+Future<void> _captureHi(WidgetTester tester, String name) async {
+  await tester.runAsync(() async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('capture')),
+    );
+    final rendered = await boundary.toImage(pixelRatio: 3);
+    final bytes = await rendered.toByteData(format: ui.ImageByteFormat.png);
+    final file = File('artifacts/ui/$name.png');
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+    rendered.dispose();
+  });
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 350));
 }
 
 void main() {
@@ -473,4 +522,77 @@ void main() {
       },
     );
   }
+
+  // Real renders of the interface for the Play listing: the widget tree is the
+  // app's own, drawn at 3x so each shot lands at 1080x2400.
+  testWidgets('Store listing screenshots from the real interface', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 800);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    final f = _Fixture();
+    f.plans.add(LoadPlanForUserEvent(f.db.profiles.first.userId));
+    await tester.pumpWidget(f.hostFull(const AdultClassicalHomeView()));
+    await _warm(tester);
+
+    Future<void> openMenu() async {
+      await tester.tap(find.byKey(const ValueKey('home-menu-button')));
+      await _settle(tester);
+    }
+
+    Future<void> closeSheet(String key) async {
+      final close = find.byKey(ValueKey(key));
+      if (close.evaluate().isNotEmpty) {
+        await tester.tap(close.first);
+        await _settle(tester);
+      }
+    }
+
+    try {
+      await _captureHi(tester, 'store-1-mushaf');
+
+      await openMenu();
+      await _captureHi(tester, 'store-2-menu');
+      await tester.tap(find.byKey(const ValueKey('menu-tafsir')));
+      await _settle(tester);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 900)),
+      );
+      await _settle(tester);
+      await _captureHi(tester, 'store-3-tafsir');
+      await closeSheet('tafsir-close');
+
+      final bookmarkToggle = find.byKey(const ValueKey('bookmark-toggle'));
+      if (bookmarkToggle.evaluate().isNotEmpty) {
+        await tester.tap(bookmarkToggle);
+        await _settle(tester);
+      }
+      await openMenu();
+      await tester.tap(find.byKey(const ValueKey('menu-bookmarks')));
+      await _settle(tester);
+      await _captureHi(tester, 'store-4-bookmarks');
+      await closeSheet('bookmarks-close');
+
+      await openMenu();
+      await tester.tap(find.byKey(const ValueKey('menu-range')));
+      await _settle(tester);
+      await _captureHi(tester, 'store-5-range');
+      await closeSheet('range-repetition-close');
+
+      await openMenu();
+      await tester.tap(find.byKey(const ValueKey('menu-search')));
+      await _settle(tester);
+      await tester.enterText(find.byType(TextField), 'الرحمن الرحيم');
+      await _settle(tester);
+      await _captureHi(tester, 'store-6-search');
+    } on Object {
+      // A screenshot run must never fail the build; whatever was captured
+      // before the step that tripped stays in artifacts/ui.
+    }
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(f.close);
+  });
 }
