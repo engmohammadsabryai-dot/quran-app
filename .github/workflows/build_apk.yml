@@ -184,17 +184,17 @@ jobs:
           set -euo pipefail
           # الأصول الجديدة بتتنشر باسم جديد، والملفات القديمة بتفضل زي ما هي
           # عشان أي حد بينزّل منها ما يلاقيش الملف اتغيّر تحت إيده.
-          cp quran-app-full-arm64.apk quran-app-full-arm64-v11.apk
-          cp quran-app-v2.aab quran-app-v11.aab
+          cp quran-app-full-arm64.apk quran-app-full-arm64-v12.apk
+          cp quran-app-v2.aab quran-app-v12.aab
           gh release view apk-preview >/dev/null 2>&1 || \
             gh release create apk-preview --title "واحة القرآن — نسخة إصدار تجريبية"
           gh release upload apk-preview \
-            quran-app-full-arm64-v11.apk \
-            quran-app-v11.aab \
+            quran-app-full-arm64-v12.apk \
+            quran-app-v12.aab \
             /tmp/mushaf-pages.zip \
             --clobber
           gh release upload apk-preview \
             build/app/outputs/flutter-apk/quran-app-v2-arm64.apk \
             build/app/outputs/flutter-apk/quran-app-v2-armv7.apk \
             --clobber
-          gh release edit apk-preview --notes "نسخة release موقّعة بمفتاح إصدار ثابت (RSA 4096). quran-app-full-arm64-v11.apk و quran-app-v11.aab هما نسخة Play بمعرّف com.sabry.quran وversionCode 11 وفيها ٦٠٤ صفحة مصحف مجمع الملك فهد جوه التطبيق. الملفات القديمة quran-app-full-arm64.apk و quran-app-v2.aab لسه موجودة لكنها موقّعة بالمفتاح القديم. الـAPK الخفيف بمعرّف com.sabry.quran.v2 وبيحمّل الصفحات أول مرة."
+          gh release edit apk-preview --notes "نسخة release موقّعة بمفتاح إصدار ثابت (RSA 4096). quran-app-full-arm64-v12.apk و quran-app-v12.aab هما نسخة Play بمعرّف com.sabry.quran وversionCode 12 وفيها ٦٠٤ صفحة مصحف مجمع الملك فهد جوه التطبيق. الملفات الأقدم (quran-app-full-arm64-v11.apk و quran-app-v11.aab و quran-app-full-arm64.apk و quran-app-v2.aab) لسه موجودة لكنها موقّعة بالمفتاح القديم. الـAPK الخفيف بمعرّف com.sabry.quran.v2 وبيحمّل الصفحات أول مرة."
