@@ -597,6 +597,10 @@ void main() {
       if (bookmarkToggle.evaluate().isNotEmpty) {
         await tester.tap(bookmarkToggle);
         await _settle(tester);
+        // Let the "saved to bookmarks" snack bar clear so it is not sitting in
+        // the menu frame.
+        await tester.pump(const Duration(seconds: 5));
+        await _settle(tester);
       }
 
       await openMenu();
@@ -610,7 +614,7 @@ void main() {
       await _captureHi(tester, 'store-3-tafsir');
       await tester.drag(
         find.byType(Scrollable).last,
-        const Offset(0, -380),
+        const Offset(0, -300),
         warnIfMissed: false,
       );
       await _settle(tester);

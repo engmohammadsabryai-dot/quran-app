@@ -94,8 +94,8 @@ class _MissingPage extends StatelessWidget {
 
 /// A swipeable reader over the whole mushaf, one bundled page at a time.
 class MushafPagesView extends StatefulWidget {
-  /// Height over width of one scanned Madinah page.
-  static const double pageAspectRatio = 2048 / 1400;
+  /// Width over height of one scanned Madinah page (it is a portrait sheet).
+  static const double pageAspectRatio = 1400 / 2048;
 
   final int initialPage;
   final void Function(int page)? onPageChanged;

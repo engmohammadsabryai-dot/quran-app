@@ -526,6 +526,7 @@ class _AdultClassicalHomeViewState extends State<AdultClassicalHomeView> {
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
                             decoration: TextDecoration.none,
+                            decorationColor: Colors.transparent,
                           ),
                         ),
                       ),
