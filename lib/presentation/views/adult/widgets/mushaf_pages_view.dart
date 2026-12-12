@@ -94,8 +94,9 @@ class _MissingPage extends StatelessWidget {
 
 /// A swipeable reader over the whole mushaf, one bundled page at a time.
 class MushafPagesView extends StatefulWidget {
-  /// Width over height of one scanned Madinah page (it is a portrait sheet).
-  static const double pageAspectRatio = 1400 / 2048;
+  /// Width over height of one scanned Madinah page. Taken from the shipped
+  /// page file itself: assets/mushaf_pages/042.webp is 900x1294.
+  static const double pageAspectRatio = 900 / 1294;
 
   final int initialPage;
   final void Function(int page)? onPageChanged;
@@ -159,14 +160,9 @@ class _MushafPagesViewState extends State<MushafPagesView> {
     return Column(
       children: [
         Expanded(
-          child: Row(
+          child: Stack(
             children: [
-              _ArrowButton(
-                icon: Icons.chevron_right,
-                onTap: () => _go(-1),
-                label: 'الصفحة السابقة',
-              ),
-              Expanded(
+              Positioned.fill(
                 child: GestureDetector(
                   onTap: () => setState(() => _zoomed = !_zoomed),
                   child: PageView.builder(
@@ -197,10 +193,29 @@ class _MushafPagesViewState extends State<MushafPagesView> {
                   ),
                 ),
               ),
-              _ArrowButton(
-                icon: Icons.chevron_left,
-                onTap: () => _go(1),
-                label: 'الصفحة التالية',
+              Positioned(
+                left: 0,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: _ArrowButton(
+                    icon: Icons.chevron_right,
+                    onTap: () => _go(-1),
+                    label: 'الصفحة السابقة',
+                  ),
+                ),
+              ),
+              Positioned(
+                right: 0,
+                top: 0,
+                bottom: 0,
+                child: Center(
+                  child: _ArrowButton(
+                    icon: Icons.chevron_left,
+                    onTap: () => _go(1),
+                    label: 'الصفحة التالية',
+                  ),
+                ),
               ),
             ],
           ),
