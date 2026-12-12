@@ -572,6 +572,26 @@ void main() {
 
     try {
       await _captureHi(tester, 'store-0-home');
+      // Diagnostic: the plan title shows a line under it in the captured frame
+      // and the widget that draws it has not been found yet. Print the resolved
+      // text style and the ancestors so the source is evidence, not a guess.
+      final titleFinder = find.textContaining('ختمة الحفظ');
+      if (titleFinder.evaluate().isNotEmpty) {
+        final element = titleFinder.evaluate().first;
+        final paragraph = element.renderObject;
+        if (paragraph is RenderParagraph) {
+          final style = paragraph.text.style;
+          debugPrint(
+            'TITLE STYLE: decoration=${style?.decoration} '
+            'color=${style?.decorationColor} style=${style?.decorationStyle} '
+            'shadow=${style?.shadows}',
+          );
+        }
+        element.visitAncestorElements((ancestor) {
+          debugPrint('TITLE ANCESTOR: ${ancestor.widget.runtimeType}');
+          return true;
+        });
+      }
       await jumpToAyatAlKursi();
       // The home screen is one long page: the setup cards come first and the
       // mushaf itself is further down. Step down a screen at a time and keep
