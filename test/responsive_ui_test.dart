@@ -536,7 +536,6 @@ void main() {
     // Tests draw shadows as hard black outlines; the listing needs the real
     // soft shadows the app shows on a device.
     debugDisableShadows = false;
-    addTearDown(() => debugDisableShadows = true);
     final f = _Fixture();
     f.plans.add(LoadPlanForUserEvent(f.db.profiles.first.userId));
     await tester.pumpWidget(f.hostFull(const AdultClassicalHomeView()));
@@ -639,6 +638,10 @@ void main() {
     } on Object {
       // A screenshot run must never fail the build; whatever was captured
       // before the step that tripped stays in artifacts/ui.
+    } finally {
+      // The framework checks painting debug flags at the end of the test body,
+      // so the shadow override is restored here, not in a tearDown.
+      debugDisableShadows = true;
     }
 
     await tester.pumpWidget(const SizedBox());
