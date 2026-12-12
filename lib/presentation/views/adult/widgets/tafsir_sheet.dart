@@ -73,6 +73,22 @@ class _TafsirSheetState extends State<TafsirSheet> {
     setState(() => _loading = false);
   }
 
+  /// The line under the title: which ayah this is, and whether the source
+  /// splits its commentary per ayah at all.
+  String _subtitle(SurahInfo surah) {
+    final store = TafsirStore.instance;
+    final surahNumber = widget.surahNumber;
+    final ayahNumber = widget.ayahNumber;
+    if (store.isWholeSurah(_book, surahNumber, ayahNumber)) {
+      return '${surah.nameArabic} · تعليق السورة كاملة (المصدر مش مقسّم بالآية)';
+    }
+    if (store.isSharedAyah(_book, surahNumber, ayahNumber)) {
+      return '${surah.nameArabic} · آية $ayahNumber '
+          '(تعليق بيغطي آيات متجاورة — المصدر مش مقسّمها)';
+    }
+    return '${surah.nameArabic} · آية $ayahNumber';
+  }
+
   @override
   Widget build(BuildContext context) {
     final store = TafsirStore.instance;
@@ -107,14 +123,7 @@ class _TafsirSheetState extends State<TafsirSheet> {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        store.isWholeSurah(
-                          _book,
-                          widget.surahNumber,
-                          widget.ayahNumber,
-                        )
-                            ? '${surah.nameArabic} · تعليق السورة كاملة '
-                                '(المصدر مش مقسّم بالآية)'
-                            : '${surah.nameArabic} · آية ${widget.ayahNumber}',
+                        _subtitle(surah),
                         style: const TextStyle(fontSize: 13),
                       ),
                     ],

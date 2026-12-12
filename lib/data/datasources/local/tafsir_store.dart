@@ -12,11 +12,16 @@ class TafsirText {
     required this.source,
     required this.license,
     required this.ayahs,
+    this.shared = const <String>{},
   });
 
   final String source;
   final String license;
   final Map<String, String> ayahs;
+
+  /// Ayah keys whose commentary the source keeps in one passage shared with
+  /// neighbouring ayahs (it never split them per ayah).
+  final Set<String> shared;
 }
 
 /// Reads the bundled tafsir books once, straight from the compressed assets.
@@ -71,6 +76,11 @@ class TafsirStore {
         ayahs: <String, String>{
           for (final entry in ayahs.entries) entry.key: '${entry.value}',
         },
+        shared: <String>{
+          for (final Object? key
+              in json['shared'] as List<dynamic>? ?? <dynamic>[])
+            '$key',
+        },
       );
       _loaded[book] = loaded;
       return loaded;
@@ -86,6 +96,14 @@ class TafsirStore {
     if (text == null) return null;
     return text.ayahs['$surahNumber:$ayahNumber'] ??
         text.ayahs['$surahNumber:*'];
+  }
+
+  /// True when this ayah's commentary is a passage the source shares with
+  /// neighbouring ayahs instead of a split of its own.
+  bool isSharedAyah(TafsirBook book, int surahNumber, int ayahNumber) {
+    final text = _loaded[book];
+    if (text == null) return false;
+    return text.shared.contains('$surahNumber:$ayahNumber');
   }
 
   /// True when the source has no per-ayah split for this surah and the sheet is

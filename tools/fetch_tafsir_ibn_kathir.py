@@ -160,11 +160,21 @@ def clean(wiki: str) -> str:
 
 
 HEADING = re.compile(r"^==+\s*(.+?)\s*==+\s*$", re.M)
+# A handful of sections on the source are typed as level-1 headings ("=...=")
+# where the page means a section heading. Without this they are read as body
+# text and their ayah is lost.
+SINGLE_HEADING = re.compile(r"^=\s*(\S.*?\([\d٠-٩]{1,3}\))\s*=\s*$", re.M)
+
+
+def normalize_headings(wiki: str) -> str:
+    """Promote the source's stray single-"=" headings to section headings."""
+    return SINGLE_HEADING.sub(lambda match: f"=={match.group(1)}==", wiki)
 AYAH_TAIL = re.compile(r"[\(（]\s*([\d٠-٩]{1,3})\s*[\)）]\s*$")
 ARABIC_DIGITS = str.maketrans("٠١٢٣٤٥٦٧٨٩", "0123456789")
 NEXT_LINK = re.compile(r"\|\s*لاحق\s*=\s*([^\n]*)")
 BAB = re.compile(r"\|\s*باب\s*=\s*([^\n]*)")
 SHARED_CONTINUATION = "تابع تفسير ابن كثير"
+NO_COMMENTARY = "لا يوجد تفسير لابن كثير لهذه الآية في المصدر."
 
 
 def next_page(wiki: str) -> str | None:
@@ -175,15 +185,25 @@ def next_page(wiki: str) -> str | None:
     return link.group(1).strip() if link else None
 
 
-def parse_page(wiki: str) -> dict[int, str]:
-    """Split one page into {ayah number: commentary}, dropping page furniture."""
-    body = wiki
+def parse_page(
+    wiki: str, total: int | None = None, shared: set[int] | None = None
+) -> dict[int, str]:
+    """Split one page into {ayah number: commentary}, dropping page furniture.
+
+    A section runs until the next heading, so when the source keeps several
+    ayahs' commentary in one continuous section (a heading on ayah 70 whose
+    passage carries the commentary up to ayah 83) the text is handed to every
+    ayah the section actually covers, not only the ones the heading names.
+    Ayahs filled that way are reported through ``shared`` so the reader is told
+    the source did not split them.
+    """
+    body = normalize_headings(wiki)
     first = HEADING.search(body)
     if first:
         body = body[first.start() :]
     sections = HEADING.split(body)
     # split() returns [preamble, heading, text, heading, text, ...]
-    result: dict[int, str] = {}
+    entries: list[tuple[int, int, str]] = []
     for index in range(1, len(sections) - 1, 2):
         heading = sections[index]
         numbers = [
@@ -192,17 +212,35 @@ def parse_page(wiki: str) -> dict[int, str]:
         ]
         if not numbers:
             continue
-        first, last = numbers[0], numbers[-1]
+        start, last = numbers[0], numbers[-1]
         # A heading can quote a run of ayahs; the commentary then belongs to
         # every ayah in that run. Anything wider is a parsing artefact, so the
         # section is pinned to its last ayah instead.
-        if last < first or last - first > 12:
-            first = last
+        if last < start or last - start > 12:
+            start = last
         commentary = clean(sections[index + 1])
         if not commentary:
             continue
-        for number in range(first, last + 1):
-            result.setdefault(number, commentary)
+        entries.append((start, last, commentary))
+
+    result: dict[int, str] = {}
+    for position, (start, last, commentary) in enumerate(entries):
+        end = last
+        # The section owns everything up to the next heading on this page. The
+        # last section of a page stops at its own heading: the page ends there
+        # and the chain continues on the next one.
+        if position + 1 < len(entries):
+            following = entries[position + 1][0]
+            if following > end:
+                end = following - 1
+        if total is not None:
+            end = min(end, total)
+        for number in range(start, end + 1):
+            if number in result:
+                continue
+            result[number] = commentary
+            if shared is not None and number > last:
+                shared.add(number)
     return result
 
 
@@ -219,8 +257,11 @@ def main() -> int:
     tafsir: dict[str, str] = {}
     report: list[tuple[int, int, int]] = []
 
+    shared_keys: list[str] = []
+    no_commentary: list[str] = []
     for number, name, total in surahs:
         collected: dict[int, str] = {}
+        shared: set[int] = set()
         page_text: list[str] = []
         title = f"تفسير ابن كثير/سورة {name}"
         seen: set[str] = set()
@@ -238,9 +279,12 @@ def main() -> int:
             bab = BAB.search(wiki)
             if bab and name not in bab.group(1):
                 break
-            parsed = parse_page(wiki)
+            parsed = parse_page(wiki, total, shared)
             for ayah, text in parsed.items():
-                collected.setdefault(ayah, text)
+                # Two pages can both carry an ayah (a heading that ends one
+                # page and starts the next); the fuller text wins.
+                if len(text) > len(collected.get(ayah, "")):
+                    collected[ayah] = text
             page_text.append(clean(wiki))
             print(
                 f"  page {title!r}: {len(wiki)} chars, {len(parsed)} ayahs",
@@ -250,16 +294,26 @@ def main() -> int:
         # A few surahs continue on a shared page that their own page does not
         # link to; pull it in when the chain left gaps.
         if sum(1 for ayah in collected if 1 <= ayah <= total) < total:
-            shared = page_wikitext(SHARED_CONTINUATION, cache, args.offline)
-            if shared:
-                bab = BAB.search(shared)
+            continuation = page_wikitext(SHARED_CONTINUATION, cache, args.offline)
+            if continuation:
+                bab = BAB.search(continuation)
                 if bab and name in bab.group(1):
-                    for ayah, text in parse_page(shared).items():
-                        collected.setdefault(ayah, text)
-                    page_text.append(clean(shared))
+                    for ayah, text in parse_page(
+                        continuation, total, shared
+                    ).items():
+                        if len(text) > len(collected.get(ayah, "")):
+                            collected[ayah] = text
+                    page_text.append(clean(continuation))
         for ayah, text in collected.items():
             if 1 <= ayah <= total:
+                if text.startswith("لا يوجد تفسير"):
+                    # The source keeps a placeholder where it has no
+                    # commentary; the reader gets a plain sentence instead.
+                    text = NO_COMMENTARY
+                    no_commentary.append(f"{number}:{ayah}")
                 tafsir[f"{number}:{ayah}"] = text
+                if ayah in shared:
+                    shared_keys.append(f"{number}:{ayah}")
         found = sum(1 for ayah in collected if 1 <= ayah <= total)
         # A few pages carry no numbered headings at all (the whole surah runs
         # as continuous commentary). For those the surah's full text is kept
@@ -280,6 +334,10 @@ def main() -> int:
     print(f"\ncoverage {covered}/{expected} = {coverage:.3%}")
     if missing:
         print("surahs short of full coverage:", missing)
+    print(
+        f"ayahs the source leaves without commentary: {len(no_commentary)} "
+        f"(of {covered})"
+    )
 
     payload = {
         "source": "تفسير ابن كثير — ويكي مصدر (ar.wikisource.org)",
@@ -287,6 +345,8 @@ def main() -> int:
         "license_url": "https://creativecommons.org/licenses/by-sa/4.0/",
         "coverage": round(coverage, 5),
         "ayahs": tafsir,
+        "shared": shared_keys,
+        "no_commentary": no_commentary,
     }
     out = ROOT / args.out
     out.parent.mkdir(parents=True, exist_ok=True)
