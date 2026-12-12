@@ -3,6 +3,7 @@ import 'package:flutter_bloc/flutter_bloc.dart';
 
 import '../../core/theme/app_theme.dart';
 import '../blocs/kids/kids_garden_cubit.dart';
+import '../blocs/kids/kids_journey_cubit.dart';
 import '../blocs/audio/audio_cubit.dart';
 import '../blocs/plan/plan_bloc.dart';
 import '../blocs/plan/plan_event.dart';
@@ -40,6 +41,9 @@ class _AdaptiveHomeScreenState extends State<AdaptiveHomeScreen> {
           // If child mode, personalize mascot name
           if (state.isKidsMode) {
             context.read<KidsGardenCubit>().bindProfile(state.activeProfile!);
+            context.read<KidsJourneyCubit>().bindProfile(
+              state.activeProfile!.userId,
+            );
           }
         }
       },

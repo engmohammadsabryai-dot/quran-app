@@ -22,6 +22,13 @@ if (flutterVersionName == null) {
     flutterVersionName = '1.0'
 }
 
+// A fixed keystore (provided through android/key.properties in CI) also signs
+// debug builds, so consecutive test APKs share one signature and update over
+// each other instead of clashing with the installed copy.
+// APP_ID overrides the package id, which lets a second copy install alongside.
+def appIdOverride = System.getenv("APP_ID") ?: ""
+def appLabel = System.getenv("APP_LABEL") ?: "مصحف الحفظ والورد"
+
 def keystoreProperties = new Properties()
 def keystorePropertiesFile = rootProject.file('key.properties')
 if (keystorePropertiesFile.exists()) {
@@ -49,7 +56,8 @@ android {
     }
 
     defaultConfig {
-        applicationId "com.quran.memorization.mushaf"
+        applicationId appIdOverride ? appIdOverride : "com.quran.memorization.mushaf"
+        addManifestPlaceholders([appLabel: appLabel])
         minSdkVersion flutter.minSdkVersion
         targetSdkVersion flutter.targetSdkVersion
         versionCode flutterVersionCode.toInteger()
@@ -69,10 +77,15 @@ android {
     }
 
     buildTypes {
+        debug {
+            if (keystorePropertiesFile.exists()) {
+                signingConfig signingConfigs.release
+            }
+        }
         release {
             signingConfig signingConfigs.release
-            minifyEnabled false
-            shrinkResources false
+            minifyEnabled true
+            shrinkResources true
             proguardFiles getDefaultProguardFile('proguard-android-optimize.txt'), 'proguard-rules.pro'
         }
     }

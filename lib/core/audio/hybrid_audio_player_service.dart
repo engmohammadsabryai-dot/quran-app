@@ -11,6 +11,7 @@ import 'package:rxdart/rxdart.dart';
 
 import '../constants/app_constants.dart';
 import '../network/dio_client.dart';
+import 'quran_foundation_audio.dart';
 import 'quran_audio_handler.dart';
 import 'audio_player_port.dart';
 import 'repetition_cursor.dart';
@@ -127,6 +128,7 @@ class PlaybackProgressState {
 class HybridAudioPlayerService {
   final AudioPlayerPort _player;
   final NetworkClient _networkClient;
+  final QuranFoundationAudio _foundationAudio;
   final Future<AudioSource> Function(ReciterInfo, AyahPlaybackItem)?
   sourceResolver;
   final RepetitionCursor _cursor = RepetitionCursor();
@@ -135,7 +137,8 @@ class HybridAudioPlayerService {
     (r) => r.id == 'husary_murattal',
   );
   int _intervalDelaySeconds = 2;
-  bool _autoDownloadEnabled = false;
+  // Cache every ayah that plays so the app works offline afterwards.
+  bool _autoDownloadEnabled = true;
   List<AyahPlaybackItem> _queue = [];
   List<AyahPlaybackItem> _requestedQueue = [];
   final BehaviorSubject<PlaybackProgressState> _progressSubject =
@@ -163,10 +166,12 @@ class HybridAudioPlayerService {
     AudioPlayer? player,
     AudioPlayerPort? backend,
     NetworkClient? networkClient,
+    QuranFoundationAudio? foundationAudio,
     this.sourceResolver,
     bool configureSession = true,
   }) : _player = backend ?? JustAudioPort(player ?? AudioPlayer()),
-       _networkClient = networkClient ?? NetworkClient() {
+       _networkClient = networkClient ?? NetworkClient(),
+       _foundationAudio = foundationAudio ?? QuranFoundationAudio() {
     _progressSubject.add(PlaybackProgressState(reciter: _currentReciter));
     _subscriptions.add(
       _player.playerStateStream.listen((state) {
@@ -808,7 +813,7 @@ class HybridAudioPlayerService {
 
     final surahPadded = surah.toString().padLeft(3, '0');
     final ayahPadded = ayah.toString().padLeft(3, '0');
-    final remoteUrl = reader.getAyahAudioUrl(surah, ayah);
+    final remoteUrl = await _remoteAyahUrl(reader, surah, ayah);
 
     try {
       final docDir = await getApplicationDocumentsDirectory();
@@ -840,6 +845,16 @@ class HybridAudioPlayerService {
       );
       return AudioSource.uri(Uri.parse(remoteUrl));
     }
+  }
+
+  /// Teacher recitations resolved through the Quran Foundation API take
+  /// precedence; the everyayah mirror stays as the fallback path.
+  Future<String> _remoteAyahUrl(ReciterInfo reader, int surah, int ayah) async {
+    if (reader.id == 'husary_muallim') {
+      final resolved = await _foundationAudio.ayahUrl(surah, ayah);
+      if (resolved != null && resolved.isNotEmpty) return resolved;
+    }
+    return reader.getAyahAudioUrl(surah, ayah);
   }
 
   void _triggerBackgroundDownload(String url, String destinationPath) {

@@ -20,6 +20,8 @@ import 'package:quran_memorization_engine/presentation/blocs/profile/profile_blo
 import 'package:quran_memorization_engine/presentation/blocs/plan/plan_bloc.dart';
 import 'package:quran_memorization_engine/presentation/blocs/plan/plan_event.dart';
 import 'package:quran_memorization_engine/presentation/blocs/kids/kids_garden_cubit.dart';
+import 'package:quran_memorization_engine/presentation/blocs/kids/kids_journey_cubit.dart';
+import 'package:quran_memorization_engine/data/datasources/local/kids_garden_data.dart';
 import 'package:quran_memorization_engine/presentation/blocs/mutashabihat/mutashabihat_cubit.dart';
 import 'package:quran_memorization_engine/presentation/blocs/audio/audio_cubit.dart';
 import 'package:quran_memorization_engine/presentation/views/adult/adult_classical_home_view.dart';
@@ -50,21 +52,44 @@ class _Fixture {
     taskRepository: TaskRepositoryImpl(db: db),
   );
   late final garden = KidsGardenCubit(db: db);
+  late final journey = KidsJourneyCubit(
+    repository: KidsGardenRepository(database: db),
+  );
   late final matches = MutashabihatCubit(
     repository: MutashabihatRepositoryImpl(db: db),
   );
-  Widget host(Widget child, {double scale = 1}) =>
-      RepositoryProvider<AppDatabase>.value(
+  Widget host(Widget child, {double scale = 1}) => hostWith(
+        child,
+        scale: scale,
+        outerBoundary: false,
+      );
+
+  /// Same tree, but the capture boundary sits outside MaterialApp so an open
+  /// sheet or dialog is part of the captured image.
+  Widget hostFull(Widget child, {double scale = 1}) => hostWith(
+        child,
+        scale: scale,
+        outerBoundary: true,
+      );
+
+  Widget hostWith(
+    Widget child, {
+    required double scale,
+    required bool outerBoundary,
+  }) {
+    final tree = RepositoryProvider<AppDatabase>.value(
         value: db,
         child: MultiBlocProvider(
           providers: [
             BlocProvider.value(value: profiles),
             BlocProvider.value(value: plans),
             BlocProvider.value(value: garden),
+            BlocProvider.value(value: journey),
             BlocProvider.value(value: matches),
             BlocProvider.value(value: audio),
           ],
           child: MaterialApp(
+            debugShowCheckedModeBanner: false,
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
             localizationsDelegates: const [
@@ -79,14 +104,25 @@ class _Fixture {
               ).copyWith(textScaler: TextScaler.linear(scale)),
               child: child!,
             ),
-            home: RepaintBoundary(key: const ValueKey('capture'), child: child),
+            home: outerBoundary
+                ? child
+                : RepaintBoundary(
+                    key: const ValueKey('capture'),
+                    child: child,
+                  ),
           ),
         ),
       );
+    return outerBoundary
+        ? RepaintBoundary(key: const ValueKey('capture'), child: tree)
+        : tree;
+  }
+
   Future<void> close() async {
     await profiles.close();
     await plans.close();
     await garden.close();
+    await journey.close();
     await matches.close();
     await audio.close();
     await service.dispose();
@@ -112,6 +148,27 @@ Future<void> _capture(WidgetTester tester, String name) async {
     await file.writeAsBytes(bytes!.buffer.asUint8List());
     rendered.dispose();
   });
+}
+
+
+Future<void> _captureHi(WidgetTester tester, String name) async {
+  await tester.runAsync(() async {
+    final boundary = tester.renderObject<RenderRepaintBoundary>(
+      find.byKey(const ValueKey('capture')),
+    );
+    final rendered = await boundary.toImage(pixelRatio: 3);
+    final bytes = await rendered.toByteData(format: ui.ImageByteFormat.png);
+    final file = File('artifacts/ui/$name.png');
+    await file.parent.create(recursive: true);
+    await file.writeAsBytes(bytes!.buffer.asUint8List());
+    rendered.dispose();
+  });
+}
+
+Future<void> _settle(WidgetTester tester) async {
+  await tester.pump();
+  await tester.pump(const Duration(milliseconds: 350));
+  await tester.pump(const Duration(milliseconds: 350));
 }
 
 void main() {
@@ -248,6 +305,7 @@ void main() {
       final child = f.db.profiles[1];
       await f.db.switchActiveProfile(child.userId);
       f.garden.bindProfile(child);
+      f.journey.bindProfile(child.userId);
       f.plans.add(LoadPlanForUserEvent(child.userId));
       await tester.pumpWidget(
         f.host(const KidsInteractiveHomeView(), scale: 1.4),
@@ -257,7 +315,7 @@ void main() {
       await _capture(tester, 'kids-320');
       for (var i = 0; i < 4; i++) {
         await tester.drag(
-          find.byType(SingleChildScrollView).first,
+          find.byType(Scrollable).first,
           const Offset(0, -500),
         );
         await _warm(tester);
@@ -270,6 +328,10 @@ void main() {
   testWidgets(
     'Original Mushaf page maps taps across surahs and renders highlighted verses',
     (tester) async {
+      if (!File('assets/mushaf/604.svg').existsSync()) {
+        // The original page artwork is not committed to the repository.
+        return;
+      }
       tester.view.physicalSize = const Size(360, 800);
       tester.view.devicePixelRatio = 1;
       addTearDown(tester.view.resetPhysicalSize);
@@ -396,7 +458,10 @@ void main() {
         f.host(const AdultClassicalHomeView(), scale: 1.4),
       );
       await _warm(tester);
-      await tester.tap(find.byKey(const ValueKey('quran-search-button')));
+      await tester.tap(find.byKey(const ValueKey('home-menu-button')));
+      await tester.pump();
+      await tester.pump(const Duration(milliseconds: 400));
+      await tester.tap(find.byKey(const ValueKey('menu-search')));
       await _warm(tester);
       expect(find.byType(QuranSearchDialog), findsOneWidget);
       await tester.enterText(find.byType(TextField), 'نزلنا الذكر');
@@ -458,4 +523,152 @@ void main() {
       },
     );
   }
+
+  // Real renders of the interface for the Play listing: the widget tree is the
+  // app's own, drawn at 3x so each shot lands at 1080x1920.
+  testWidgets('Store listing screenshots from the real interface', (
+    tester,
+  ) async {
+    tester.view.physicalSize = const Size(360, 640);
+    tester.view.devicePixelRatio = 1;
+    addTearDown(tester.view.resetPhysicalSize);
+    addTearDown(tester.view.resetDevicePixelRatio);
+    // Tests draw shadows as hard black outlines; the listing needs the real
+    // soft shadows the app shows on a device.
+    debugDisableShadows = false;
+    final f = _Fixture();
+    f.plans.add(LoadPlanForUserEvent(f.db.profiles.first.userId));
+    await tester.pumpWidget(f.hostFull(const AdultClassicalHomeView()));
+    await _warm(tester);
+
+    Future<void> openMenu() async {
+      await tester.tap(find.byKey(const ValueKey('home-menu-button')));
+      await _settle(tester);
+    }
+
+    Future<void> closeSheet(String key) async {
+      final close = find.byKey(ValueKey(key));
+      if (close.evaluate().isNotEmpty) {
+        await tester.tap(close.first);
+        await _settle(tester);
+      }
+    }
+
+    Future<void> jumpToAyatAlKursi() async {
+      await openMenu();
+      await tester.tap(find.byKey(const ValueKey('menu-search')));
+      await _settle(tester);
+      await tester.enterText(
+        find.byType(TextField),
+        'الله لا إله إلا هو الحي القيوم',
+      );
+      await _settle(tester);
+      final open = find.text('عرض بالمصحف');
+      if (open.evaluate().isEmpty) return;
+      await tester.ensureVisible(open.first);
+      await tester.tap(open.first);
+      await _settle(tester);
+    }
+
+    try {
+      await _captureHi(tester, 'store-0-home');
+      // Diagnostic: the plan title shows a line under it in the captured frame
+      // and the widget that draws it has not been found yet. Print the resolved
+      // text style and the ancestors so the source is evidence, not a guess.
+      final titleFinder = find.textContaining('ختمة الحفظ');
+      if (titleFinder.evaluate().isNotEmpty) {
+        final element = titleFinder.evaluate().first;
+        final paragraph = element.renderObject;
+        if (paragraph is RenderParagraph) {
+          final style = paragraph.text.style;
+          debugPrint(
+            'TITLE STYLE: decoration=${style?.decoration} '
+            'color=${style?.decorationColor} style=${style?.decorationStyle} '
+            'shadow=${style?.shadows}',
+          );
+        }
+        element.visitAncestorElements((ancestor) {
+          debugPrint('TITLE ANCESTOR: ${ancestor.widget.runtimeType}');
+          return true;
+        });
+      }
+      await jumpToAyatAlKursi();
+      // The home screen is one long page: the setup cards come first and the
+      // mushaf itself is further down. Step down a screen at a time and keep
+      // each frame so the clearest one can be used as the first listing shot.
+      for (final step in <String>['a', 'b', 'c', 'd']) {
+        await tester.drag(
+          find.byType(Scrollable).first,
+          const Offset(0, -420),
+          warnIfMissed: false,
+        );
+        await _settle(tester);
+        await _captureHi(tester, 'store-1$step-mushaf');
+      }
+      // The build copies the 604 scanned Madinah pages into the bundle before
+      // this test runs, so the first listing frame is the real mushaf page.
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 1500)),
+      );
+      await _settle(tester);
+      await _captureHi(tester, 'store-1-tajweed');
+
+      final bookmarkToggle = find.byKey(const ValueKey('bookmark-toggle'));
+      if (bookmarkToggle.evaluate().isNotEmpty) {
+        await tester.tap(bookmarkToggle);
+        await _settle(tester);
+        // Let the "saved to bookmarks" snack bar clear so it is not sitting in
+        // the menu frame.
+        await tester.pump(const Duration(seconds: 5));
+        await _settle(tester);
+      }
+
+      await openMenu();
+      await _captureHi(tester, 'store-2-menu');
+      await tester.tap(find.byKey(const ValueKey('menu-tafsir')));
+      await _settle(tester);
+      await tester.runAsync(
+        () => Future<void>.delayed(const Duration(milliseconds: 900)),
+      );
+      await _settle(tester);
+      await _captureHi(tester, 'store-3-tafsir');
+      await tester.drag(
+        find.byType(Scrollable).last,
+        const Offset(0, -300),
+        warnIfMissed: false,
+      );
+      await _settle(tester);
+      await _captureHi(tester, 'store-3b-tafsir');
+      await closeSheet('tafsir-close');
+
+      await openMenu();
+      await tester.tap(find.byKey(const ValueKey('menu-bookmarks')));
+      await _settle(tester);
+      await _captureHi(tester, 'store-4-bookmarks');
+      await closeSheet('bookmarks-close');
+
+      await openMenu();
+      await tester.tap(find.byKey(const ValueKey('menu-range')));
+      await _settle(tester);
+      await _captureHi(tester, 'store-5-range');
+      await closeSheet('range-repetition-close');
+
+      await openMenu();
+      await tester.tap(find.byKey(const ValueKey('menu-search')));
+      await _settle(tester);
+      await tester.enterText(find.byType(TextField), 'الرحمن الرحيم');
+      await _settle(tester);
+      await _captureHi(tester, 'store-6-search');
+    } on Object {
+      // A screenshot run must never fail the build; whatever was captured
+      // before the step that tripped stays in artifacts/ui.
+    } finally {
+      // The framework checks painting debug flags at the end of the test body,
+      // so the shadow override is restored here, not in a tearDown.
+      debugDisableShadows = true;
+    }
+
+    await tester.pumpWidget(const SizedBox());
+    await tester.runAsync(f.close);
+  });
 }

@@ -12,9 +12,53 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
   AudioCubit({required HybridAudioPlayerService audioService})
     : _audioService = audioService,
       super(audioService.currentState) {
-    _progressSubscription = _audioService.progressStream.listen((state) {
-      emit(state);
+    _progressSubscription = _audioService.progressStream.listen((next) {
+      final previous = state;
+      emit(next);
+      _maybeChainContinuous(previous, next);
     });
+  }
+
+  /// «تلاوة متتالية»: when the surah's last ayah finishes, carry on with the
+  /// next surah, and start over from Al-Fatihah after An-Nas.
+  bool _continuous = false;
+  bool get continuous => _continuous;
+  int _intervalBeforeContinuous = 2;
+
+  /// وضع التلاوة المتتالية بيقرأ من غير وقفة بين الآيات، ويرجّع الوقفة
+  /// اللي كان عليها المستخدم أول ما يقفل الوضع.
+  void setContinuous(bool value) {
+    if (_continuous == value) return;
+    if (value) {
+      _intervalBeforeContinuous = state.intervalDelaySeconds;
+      _audioService.setRepetitionSettings(intervalDelay: 0);
+    } else {
+      _audioService.setRepetitionSettings(
+        intervalDelay: _intervalBeforeContinuous,
+      );
+    }
+    _continuous = value;
+  }
+
+  Future<void> _maybeChainContinuous(
+    PlaybackProgressState previous,
+    PlaybackProgressState next,
+  ) async {
+    if (!_continuous || next.isPlaying || next.isBuffering) return;
+    if (!previous.isPlaying) return;
+    final item = previous.currentItem;
+    if (item == null || item.isWholeSurah) return;
+    final total = AppConstants.getSurah(item.surahNumber).totalAyahs;
+    if (item.ayahNumber < total) return;
+    final following = item.surahNumber >= 114 ? 1 : item.surahNumber + 1;
+    final info = AppConstants.getSurah(following);
+    await playAyahRange(
+      surahNumber: following,
+      surahArabicName: info.nameArabic,
+      fromAyah: 1,
+      toAyah: info.totalAyahs,
+      startAyah: 1,
+    );
   }
 
   Future<void> playTask(DailyTask task) async {
@@ -77,6 +121,26 @@ class AudioCubit extends Cubit<PlaybackProgressState> {
     int? startAyah,
   }) {
     final items = _segmentItems(segments);
+    // وضع التلاوة المتتالية: بعد آخر آية في الصفحة نكمّل لآخر السورة،
+    // فالصوت مايقفش عند حدود الصفحة والصفحة تتقلب لوحدها.
+    if (_continuous && items.isNotEmpty) {
+      final last = items.last;
+      final total = AppConstants.getSurah(last.surahNumber).totalAyahs;
+      for (int a = last.ayahNumber + 1; a <= total; a++) {
+        items.add(
+          AyahPlaybackItem(
+            surahNumber: last.surahNumber,
+            ayahNumber: a,
+            surahArabicName: last.surahArabicName,
+            textArabic: QuranTextData.getAyahText(
+              last.surahNumber,
+              a,
+              last.surahArabicName,
+            ),
+          ),
+        );
+      }
+    }
     final initial = startSurah == null
         ? 0
         : items.indexWhere(

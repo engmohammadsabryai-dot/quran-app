@@ -13,6 +13,7 @@ import 'core/audio/quran_audio_handler.dart';
 import 'core/network/dio_client.dart';
 import 'core/theme/app_theme.dart';
 import 'data/datasources/local/database.dart';
+import 'data/datasources/local/mushaf_page_store.dart';
 import 'data/datasources/local/quran_text_data.dart';
 import 'data/repositories/mutashabihat_repository_impl.dart';
 import 'data/repositories/parental_reward_repository_impl.dart';
@@ -21,6 +22,7 @@ import 'data/repositories/profile_repository_impl.dart';
 import 'data/repositories/task_repository_impl.dart';
 import 'presentation/blocs/audio/audio_cubit.dart';
 import 'presentation/blocs/kids/kids_garden_cubit.dart';
+import 'presentation/blocs/kids/kids_journey_cubit.dart';
 import 'presentation/blocs/mutashabihat/mutashabihat_cubit.dart';
 import 'presentation/blocs/plan/plan_bloc.dart';
 import 'presentation/blocs/profile/profile_bloc.dart';
@@ -34,6 +36,7 @@ void main() async {
   // 0. Initialize Full Uthmanic Quran Dataset (6,236 Verses)
   try {
     await QuranTextData.initialize();
+    await MushafPageStore.instance.init();
     final directory = await getApplicationSupportDirectory();
     await directory.create(recursive: true);
     AppDatabase.usePersistentInstance(
@@ -141,6 +144,9 @@ class QuranAppRoot extends StatelessWidget {
           BlocProvider<KidsGardenCubit>(
             create: (_) => KidsGardenCubit(db: profileRepository.database),
           ),
+          BlocProvider<KidsJourneyCubit>(
+            create: (_) => KidsJourneyCubit(),
+          ),
           BlocProvider<MutashabihatCubit>(
             create: (_) =>
                 MutashabihatCubit(repository: mutashabihatRepository),
@@ -158,10 +164,21 @@ class QuranAppRoot extends StatelessWidget {
             GlobalCupertinoLocalizations.delegate,
           ],
           builder: (context, child) {
-            // Force Right-to-Left Arabic directionality across the app
+            // Force Right-to-Left Arabic directionality across the app, and keep
+            // the system font scale inside the range the layouts are built for,
+            // so a large device font cannot clip a button label.
+            final media = MediaQuery.of(context);
             return Directionality(
               textDirection: TextDirection.rtl,
-              child: child ?? const SizedBox.shrink(),
+              child: MediaQuery(
+                data: media.copyWith(
+                  textScaler: media.textScaler.clamp(
+                    minScaleFactor: 0.9,
+                    maxScaleFactor: 1.2,
+                  ),
+                ),
+                child: child ?? const SizedBox.shrink(),
+              ),
             );
           },
           home: const AdaptiveHomeScreen(),

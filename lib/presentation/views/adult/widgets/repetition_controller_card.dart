@@ -81,22 +81,22 @@ class RepetitionControllerCard extends StatelessWidget {
           const SizedBox(height: 12),
           _setting(
             audioState.reciter.riwayahId == 'hafs'
-                ? 'تكرار الآية N'
-                : 'تكرار السورة N',
+                ? 'تكرار الآية'
+                : 'تكرار السورة',
             audioState.targetAyahRepeats,
             1,
             50,
             onSetAyahRepeats,
           ),
           _setting(
-            'تكرار المقطع M',
+            'تكرار المقطع',
             audioState.targetPortionCycles,
             1,
             30,
             onSetPortionCycles,
           ),
           _setting(
-            'الفاصل الصامت T بالثواني',
+            'الفاصل الصامت (ثانية)',
             audioState.intervalDelaySeconds,
             0,
             15,

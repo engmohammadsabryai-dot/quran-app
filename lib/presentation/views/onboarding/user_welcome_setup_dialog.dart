@@ -247,7 +247,7 @@ class _UserWelcomeSetupDialogState extends State<UserWelcomeSetupDialog> {
                   const SizedBox(height: 12),
                   Text(
                     (parseAge(_age.text) ?? 15) < 15
-                        ? 'ستفتح واجهة بستان القرآن للأطفال'
+                        ? 'ستفتح واجهة واحة القرآن للأطفال'
                         : 'ستفتح واجهة الحفظ للكبار',
                     style: const TextStyle(color: AdultColors.primaryGreen),
                   ),
@@ -269,7 +269,12 @@ class _UserWelcomeSetupDialogState extends State<UserWelcomeSetupDialog> {
                     ],
                   ),
                   const SizedBox(height: 16),
-                  const Text('اختر مظهر الحساب'),
+                  const Text('اختر صورة الحساب'),
+                  const SizedBox(height: 2),
+                  const Text(
+                    'الصورة بتظهر جنب اسمك في قائمة الحسابات.',
+                    style: TextStyle(fontSize: 11, color: Color(0xFF6B7A71)),
+                  ),
                   Wrap(
                     spacing: 8,
                     runSpacing: 8,

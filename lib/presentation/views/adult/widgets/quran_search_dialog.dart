@@ -441,6 +441,7 @@ class _QuranSearchDialogState extends State<QuranSearchDialog> {
                   ),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AdultColors.primaryGreen,
+                    side: const BorderSide(color: Color(0xFFE6DCC2), width: 1.2),
                     padding: const EdgeInsets.symmetric(
                       horizontal: 10,
                       vertical: 6,
@@ -476,6 +477,8 @@ class _QuranSearchDialogState extends State<QuranSearchDialog> {
                   style: ElevatedButton.styleFrom(
                     backgroundColor: AdultColors.primaryGreen,
                     foregroundColor: Colors.white,
+                    side: BorderSide.none,
+                    elevation: 0,
                     padding: const EdgeInsets.symmetric(
                       horizontal: 12,
                       vertical: 6,
