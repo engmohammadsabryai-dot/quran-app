@@ -89,6 +89,7 @@ class _Fixture {
             BlocProvider.value(value: audio),
           ],
           child: MaterialApp(
+            debugShowCheckedModeBanner: false,
             locale: const Locale('ar'),
             supportedLocales: const [Locale('ar')],
             localizationsDelegates: const [
@@ -524,11 +525,10 @@ void main() {
   }
 
   // Real renders of the interface for the Play listing: the widget tree is the
-  // app's own, drawn at 3x so each shot lands at 1080x2400.
+  // app's own, drawn at 3x so each shot lands at 1080x1920.
   testWidgets('Store listing screenshots from the real interface', (
     tester,
   ) async {
-    // 360x640 at 3x is exactly 1080x1920, the 9:16 shape the store wants.
     tester.view.physicalSize = const Size(360, 640);
     tester.view.devicePixelRatio = 1;
     addTearDown(tester.view.resetPhysicalSize);
@@ -551,8 +551,40 @@ void main() {
       }
     }
 
+    Future<void> jumpToAyatAlKursi() async {
+      await openMenu();
+      await tester.tap(find.byKey(const ValueKey('menu-search')));
+      await _settle(tester);
+      await tester.enterText(
+        find.byType(TextField),
+        'الله لا إله إلا هو الحي القيوم',
+      );
+      await _settle(tester);
+      final open = find.text('عرض بالمصحف');
+      if (open.evaluate().isEmpty) return;
+      await tester.ensureVisible(open.first);
+      await tester.tap(open.first);
+      await _settle(tester);
+    }
+
     try {
+      await jumpToAyatAlKursi();
+      final surahHeader = find.byKey(const ValueKey('surah-2'));
+      if (surahHeader.evaluate().isNotEmpty) {
+        await tester.scrollUntilVisible(
+          surahHeader,
+          240,
+          scrollable: find.byType(Scrollable).first,
+        );
+        await _settle(tester);
+      }
       await _captureHi(tester, 'store-1-mushaf');
+
+      final bookmarkToggle = find.byKey(const ValueKey('bookmark-toggle'));
+      if (bookmarkToggle.evaluate().isNotEmpty) {
+        await tester.tap(bookmarkToggle);
+        await _settle(tester);
+      }
 
       await openMenu();
       await _captureHi(tester, 'store-2-menu');
@@ -565,11 +597,6 @@ void main() {
       await _captureHi(tester, 'store-3-tafsir');
       await closeSheet('tafsir-close');
 
-      final bookmarkToggle = find.byKey(const ValueKey('bookmark-toggle'));
-      if (bookmarkToggle.evaluate().isNotEmpty) {
-        await tester.tap(bookmarkToggle);
-        await _settle(tester);
-      }
       await openMenu();
       await tester.tap(find.byKey(const ValueKey('menu-bookmarks')));
       await _settle(tester);
